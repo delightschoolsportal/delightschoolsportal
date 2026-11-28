@@ -4,6 +4,7 @@ import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { classOptions, admissionNo } from "../branches";
+import StudentEditor from "./StudentEditor";
 
 const CLOUD_NAME = "relkpx2p";
 const UPLOAD_PRESET = "delight_passports_unsigned";
@@ -37,6 +38,7 @@ export default function Admissions() {
   const [photo, setPhoto] = useState(null);
   const [fileKey, setFileKey] = useState(0);
   const [list, setList] = useState([]);
+  const [editing, setEditing] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const set = k => e => setF({ ...f, [k]: e.target.value });
@@ -44,7 +46,7 @@ export default function Admissions() {
 
   async function load() {
     const snap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId)));
-    const rows = snap.docs.map(d => d.data()).filter(s => s.status === "active");
+    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
     rows.sort((a, b) => a.admissionNo.localeCompare(b.admissionNo));
     setList(rows);
   }
@@ -130,10 +132,29 @@ export default function Admissions() {
     setBusy(false);
   }
 
+  function closeEditor(changed) {
+    setEditing(null);
+    if (changed) {
+      setMsg("Saved.");
+      load();
+    }
+  }
+
   return (
     <>
       <Shell branchId={branchId} />
       <main className="wrap">
+        {editing && (
+          <StudentEditor
+            student={editing}
+            classes={classes}
+            branchId={branchId}
+            section={section}
+            uid={uid}
+            onClose={closeEditor}
+          />
+        )}
+
         <form className="card" onSubmit={register}>
           <h2>Register a new {word}</h2>
           <div className="field"><label>Full name</label>
@@ -162,11 +183,12 @@ export default function Admissions() {
           <h2>Registered ({list.length})</h2>
           {list.length === 0 && <p>No {word}s registered yet.</p>}
           {list.map(s => (
-            <div key={s.admissionNo} style={{ display: "flex", gap: 10, alignItems: "center", margin: "6px 0" }}>
+            <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "6px 0" }}>
               {s.passportUrl
                 ? <img src={thumb(s.passportUrl)} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
                 : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--soft)" }} />}
-              <span><b>{s.admissionNo}</b> · {s.fullName} · {classNames[s.classId.replace(branchId + "_", "")] || s.classId}</span>
+              <span style={{ flex: 1 }}><b>{s.admissionNo}</b> · {s.fullName} · {classNames[s.classId.replace(branchId + "_", "")] || s.classId}</span>
+              <button type="button" onClick={() => { setEditing(s); window.scrollTo(0, 0); }}>Edit</button>
             </div>
           ))}
         </div>
