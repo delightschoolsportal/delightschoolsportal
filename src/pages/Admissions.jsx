@@ -5,6 +5,27 @@ import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { classOptions, admissionNo } from "../branches";
 
+const CLOUD_NAME = "relkpx2p";
+const UPLOAD_PRESET = "delight_passports_unsigned";
+const MAX_BYTES = 1048576; // 1 MB
+const OK_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+// Small, sharp, face-centred version of the picture
+function thumb(url) {
+  return url.replace("/upload/", "/upload/f_auto,q_auto,w_200,h_200,c_fill,g_face/");
+}
+
+async function uploadPassport(file, branchId, section) {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("upload_preset", UPLOAD_PRESET);
+  body.append("folder", "delight_schools/passports/" + branchId + "/" + section);
+  const res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD_NAME + "/image/upload", { method: "POST", body });
+  if (!res.ok) throw new Error("photo-upload-failed");
+  const data = await res.json();
+  return { url: data.secure_url, publicId: data.public_id };
+}
+
 export default function Admissions() {
   const { profile } = useAuth();
   const { branchId, section, uid } = profile;
@@ -13,6 +34,8 @@ export default function Admissions() {
 
   const blank = { fullName: "", gender: "Male", dateOfBirth: "", classCode: classes[0][0], guardianName: "", guardianPhone: "" };
   const [f, setF] = useState(blank);
+  const [photo, setPhoto] = useState(null);
+  const [fileKey, setFileKey] = useState(0);
   const [list, setList] = useState([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,6 +51,23 @@ export default function Admissions() {
 
   useEffect(() => { load().catch(() => setMsg("Could not load the list.")); }, []);
 
+  function choosePhoto(e) {
+    const file = e.target.files[0];
+    if (!file) return setPhoto(null);
+    if (!OK_TYPES.includes(file.type)) {
+      setMsg("Please choose a jpg, png or webp picture.");
+      e.target.value = "";
+      return setPhoto(null);
+    }
+    if (file.size > MAX_BYTES) {
+      setMsg("The picture is too big. It must be less than 1 MB.");
+      e.target.value = "";
+      return setPhoto(null);
+    }
+    setMsg("");
+    setPhoto(file);
+  }
+
   async function register(e) {
     e.preventDefault();
     setBusy(true);
@@ -35,6 +75,11 @@ export default function Admissions() {
     const year = new Date().getFullYear();
     const seqId = branchId + "_" + section + "_" + year;
     try {
+      let passport = { url: null, publicId: null };
+      if (photo) {
+        setMsg("Uploading photo…");
+        passport = await uploadPassport(photo, branchId, section);
+      }
       // One safe step: take the next number and save the pupil together
       const number = await runTransaction(db, async tx => {
         const seqRef = doc(db, "admissionSequences", seqId);
@@ -55,8 +100,8 @@ export default function Admissions() {
           classId: branchId + "_" + f.classCode,
           guardianName: f.guardianName.trim(),
           guardianPhone: f.guardianPhone.trim(),
-          passportUrl: null,
-          passportPublicId: null,
+          passportUrl: passport.url,
+          passportPublicId: passport.publicId,
           studentAuthUid: null,
           status: "active",
           createdAt: serverTimestamp(),
@@ -72,9 +117,15 @@ export default function Admissions() {
       });
       setMsg("Registered. Admission number: " + number);
       setF(blank);
+      setPhoto(null);
+      setFileKey(k => k + 1);
       await load();
     } catch (err) {
-      setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
+      if (err.message === "photo-upload-failed") {
+        setMsg("The photo could not be uploaded, so nothing was saved. Try again or choose a different picture.");
+      } else {
+        setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
+      }
     }
     setBusy(false);
   }
@@ -99,6 +150,10 @@ export default function Admissions() {
             <input required value={f.guardianName} onChange={set("guardianName")} /></div>
           <div className="field"><label>Guardian phone</label>
             <input required inputMode="tel" value={f.guardianPhone} onChange={set("guardianPhone")} /></div>
+          <div className="field"><label>Passport photo (optional, jpg, png or webp, under 1 MB)</label>
+            <input key={fileKey} type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+            {photo && <img src={URL.createObjectURL(photo)} alt="Chosen passport" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />}
+          </div>
           <button disabled={busy}>{busy ? "Saving…" : "Register"}</button>
           {msg && <p role="status">{msg}</p>}
         </form>
@@ -107,9 +162,12 @@ export default function Admissions() {
           <h2>Registered ({list.length})</h2>
           {list.length === 0 && <p>No {word}s registered yet.</p>}
           {list.map(s => (
-            <p key={s.admissionNo} style={{ margin: "4px 0" }}>
-              <b>{s.admissionNo}</b> · {s.fullName} · {classNames[s.classId.replace(branchId + "_", "")] || s.classId}
-            </p>
+            <div key={s.admissionNo} style={{ display: "flex", gap: 10, alignItems: "center", margin: "6px 0" }}>
+              {s.passportUrl
+                ? <img src={thumb(s.passportUrl)} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
+                : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--soft)" }} />}
+              <span><b>{s.admissionNo}</b> · {s.fullName} · {classNames[s.classId.replace(branchId + "_", "")] || s.classId}</span>
+            </div>
           ))}
         </div>
       </main>
