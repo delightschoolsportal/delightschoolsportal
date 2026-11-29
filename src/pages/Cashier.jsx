@@ -274,3 +274,6 @@ export default function Cashier() {
           })}
         </div>
       </main>
+    </>
+  );
+}
