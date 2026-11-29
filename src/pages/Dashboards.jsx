@@ -17,14 +17,14 @@ function Placeholder({ title, note }) {
 
 export const Headteacher = () => <Placeholder title="Headteacher dashboard" note="Result approval and branch overview arrive later." />;
 export const Principal = () => <Placeholder title="Principal dashboard" note="Result approval and branch overview arrive later." />;
-export const Cashier = () => <Placeholder title="Cashier" note="Fees and receipts arrive later." />;
 export const ClassTeacher = () => <Placeholder title="Class teacher" note="Score entry arrives later." />;
 export const SubjectTeacher = () => <Placeholder title="Subject teacher" note="Score entry arrives later." />;
 export const FormMaster = () => <Placeholder title="Form master" note="Attendance and remarks arrive later." />;
 export const Student = () => <Placeholder title="Student / Parent" note="Fees, receipts and report cards arrive later." />;
 
-// The real registration page lives in its own file
+// The real pages live in their own files
 export { default as Admissions } from "./Admissions";
+export { default as Cashier } from "./Cashier";
 
 export function Director() {
   const [scope, setScope] = useState("all");
