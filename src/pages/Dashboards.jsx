@@ -3,6 +3,7 @@ import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { BRANCHES } from "../branches";
 import StaffManager from "./Staff";
+import SessionSettings from "./SessionSettings";
 
 function Placeholder({ title, note }) {
   const { profile } = useAuth();
@@ -42,9 +43,9 @@ export function Director() {
       </Shell>
       <main className="wrap">
         <div className="card"><h2>Director overview</h2><p>Revenue, debtors and audit logs arrive later.</p></div>
+        <SessionSettings />
         <StaffManager />
       </main>
     </div>
   );
 }
-
