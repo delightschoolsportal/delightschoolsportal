@@ -9,7 +9,10 @@ import { naira } from "../fees";
 export default function Receipt({ r, isCopy, onUse, onClose }) {
   const area = useRef(null);
   const [msg, setMsg] = useState("");
-  const school = BRANCHES[r.branchId].section === "primary" ? "Delight Academy" : "Delight Secondary";
+  const [logoOk, setLogoOk] = useState(true);
+  const isPrimary = BRANCHES[r.branchId].section === "primary";
+  const school = isPrimary ? "Delight Academy" : "Delight Secondary";
+  const logo = "./" + (isPrimary ? "logo-primary.png" : "logo-secondary.png");
 
   function printIt() {
     if (onUse) onUse("print");
@@ -52,6 +55,10 @@ export default function Receipt({ r, isCopy, onUse, onClose }) {
           <div style={{ position: "absolute", top: "40%", left: 0, right: 0, textAlign: "center", fontSize: 96, fontWeight: 800, color: "rgba(0,0,0,0.07)", transform: "rotate(-25deg)", pointerEvents: "none" }}>COPY</div>
         )}
         <div style={{ textAlign: "center", marginBottom: 10 }}>
+          {logoOk && (
+            <img src={logo} alt={school + " logo"} onError={() => setLogoOk(false)}
+              style={{ height: 72, maxWidth: 160, objectFit: "contain", marginBottom: 6 }} />
+          )}
           <h2 style={{ margin: "0 0 2px" }}>{school}</h2>
           <div style={{ fontSize: 13 }}>Centre for Academic Excellence</div>
           <div style={{ marginTop: 8 }}><BranchBadge branchId={r.branchId} /></div>
