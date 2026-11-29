@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { doc, runTransaction, collection, query, where, getDocs, serverTimestamp } from "firebase/firestore";
+import { doc, runTransaction, collection, query, where, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { classOptions } from "../branches";
 import { DEFAULT_FEE, naira, scheduleId, ledgerId } from "../fees";
 import FeeSchedule from "./FeeSchedule";
+import Receipt from "./Receipt";
 
 const METHODS = ["Cash", "POS", "Bank Transfer"];
 
@@ -29,6 +30,8 @@ export default function Cashier() {
   const [ledgers, setLedgers] = useState({});
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [receipt, setReceipt] = useState(null);
   const [f, setF] = useState({ amount: "", method: "Cash", referenceNo: "", date: today(), note: "" });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,6 +67,28 @@ export default function Cashier() {
     return { billed: l.totalBilled, paid: l.totalPaid, balance: l.balance, label: l.balance <= 0 ? "Fully paid" : l.totalPaid > 0 ? "Part paid" : "No payment yet" };
   }
 
+  // Gathers everything the receipt needs
+  function makeReceipt(student, payment) {
+    return {
+      receiptNo: payment.receiptNo, amount: payment.amount, method: payment.method,
+      referenceNo: payment.referenceNo, date: payment.date, balanceBefore: payment.balanceBefore, note: payment.note,
+      studentName: student.fullName, admissionNo: student.admissionNo,
+      className: classNames[student.classId.replace(branchId + "_", "")] || "",
+      session: period.session, term: period.term, branchId,
+      cashierName: payment.recordedByName || "Cashier"
+    };
+  }
+
+  // Records each time a copy is printed or saved
+  async function logCopyUse(r, kind) {
+    try {
+      await addDoc(collection(db, "auditLogs"), {
+        actorUid: uid, actorRole: "cashier", branchId, section, action: "receipt_reprinted",
+        targetType: "receipt", targetId: r.receiptNo, reason: r.receiptNo + " (" + kind + ")", timestamp: serverTimestamp()
+      });
+    } catch { /* the receipt still works if the note cannot be saved */ }
+  }
+
   async function pay(e) {
     e.preventDefault();
     setMsg("");
@@ -73,10 +98,11 @@ export default function Cashier() {
     if (!window.confirm("Record " + naira(amount) + " (" + f.method + ") for " + selected.fullName + "?")) return;
     setBusy(true);
     const year = new Date().getFullYear();
+    const student = selected;
     try {
       // One safe step: take the next receipt number and update the pupil's account together
       const result = await runTransaction(db, async tx => {
-        const lRef = doc(db, "feeLedgers", ledgerId(period.session, period.term, selected.id));
+        const lRef = doc(db, "feeLedgers", ledgerId(period.session, period.term, student.id));
         const seqRef = doc(db, "receiptSequences", branchId + "_" + year);
         const schedRef = doc(db, "feeSchedules", scheduleId(branchId, period.session, period.term));
 
@@ -88,110 +114,4 @@ export default function Cashier() {
         if (lSnap.exists()) {
           ledger = lSnap.data();
         } else {
-          const items = schedSnap.exists() ? schedSnap.data().items : [{ name: "School fees", amount: billedDefault }];
-          const billed = items.reduce((sum, i) => sum + i.amount, 0);
-          ledger = {
-            session: period.session, term: period.term, section, branchId, studentId: selected.id,
-            studentAuthUid: selected.studentAuthUid || null,
-            feeItems: items, totalBilled: billed, totalPaid: 0, balance: billed,
-            resultCleared: false, payments: [], createdAt: serverTimestamp()
-          };
-        }
-
-        const before = ledger.totalBilled - ledger.totalPaid;
-        if (amount > before) throw new Error("too-much");
-
-        const n = (seqSnap.exists() ? seqSnap.data().lastNumber : 0) + 1;
-        const receiptNo = receiptNumber(branchId, year, n);
-        const payment = {
-          receiptNo, amount, method: f.method, referenceNo: f.referenceNo.trim(),
-          date: f.date, recordedByUid: uid, note: f.note.trim(), balanceBefore: before,
-          recordedAt: new Date().toISOString()
-        };
-        const totalPaid = ledger.totalPaid + amount;
-        const balance = ledger.totalBilled - totalPaid;
-
-        tx.set(seqRef, { lastNumber: n });
-        tx.set(lRef, {
-          ...ledger, payments: [...ledger.payments, payment], totalPaid, balance,
-          resultCleared: balance <= 0 ? true : ledger.resultCleared, updatedAt: serverTimestamp()
-        });
-        tx.set(doc(collection(db, "auditLogs")), {
-          actorUid: uid, actorRole: "cashier", branchId, section, action: "payment_recorded",
-          targetType: "feeLedger", targetId: lRef.id, reason: receiptNo + " " + naira(amount), timestamp: serverTimestamp()
-        });
-        return { receiptNo, balance };
-      });
-      setMsg("Payment saved. Receipt number: " + result.receiptNo + ". Balance now: " + naira(result.balance));
-      setSelected(null);
-      setF({ amount: "", method: "Cash", referenceNo: "", date: today(), note: "" });
-      await load();
-    } catch (err) {
-      if (err.message === "too-much") setMsg("That is more than the pupil owes. Please check the amount.");
-      else setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
-    }
-    setBusy(false);
-  }
-
-  const shown = students.filter(s => {
-    const q = search.trim().toLowerCase();
-    return !q || s.fullName.toLowerCase().includes(q) || s.admissionNo.toLowerCase().includes(q);
-  });
-
-  return (
-    <>
-      <Shell branchId={branchId} />
-      <main className="wrap">
-        <FeeSchedule />
-
-        {selected && (
-          <form className="card" onSubmit={pay}>
-            <h2>Record a payment for {selected.fullName}</h2>
-            <p>{selected.admissionNo} · {classNames[selected.classId.replace(branchId + "_", "")] || ""}</p>
-            {(() => {
-              const s = summary(selected);
-              return <p>Billed: <b>{s.billed === null ? naira(billedDefault) + " (not yet opened)" : naira(s.billed)}</b> · Paid: <b>{naira(s.paid)}</b> · Balance: <b>{s.balance === null ? naira(billedDefault) : naira(s.balance)}</b></p>;
-            })()}
-            <div className="field"><label>Amount paid (₦)</label>
-              <input required inputMode="numeric" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value.replace(/[^0-9]/g, "") })} /></div>
-            <div className="field"><label>Payment method</label>
-              <select value={f.method} onChange={set("method")}>{METHODS.map(m => <option key={m}>{m}</option>)}</select></div>
-            {f.method !== "Cash" && (
-              <div className="field"><label>Reference number</label>
-                <input value={f.referenceNo} onChange={set("referenceNo")} /></div>
-            )}
-            <div className="field"><label>Date paid</label>
-              <input type="date" required value={f.date} onChange={set("date")} /></div>
-            <div className="field"><label>Note (optional)</label>
-              <input value={f.note} onChange={set("note")} /></div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button disabled={busy}>{busy ? "Saving…" : "Save payment"}</button>
-              <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} disabled={busy} onClick={() => setSelected(null)}>Cancel</button>
-            </div>
-          </form>
-        )}
-
-        <div className="card">
-          <h2>Pupils{period ? " · " + period.session + " " + period.term : ""}</h2>
-          {msg && <p role="status">{msg}</p>}
-          <div className="field"><label>Search by name or admission number</label>
-            <input value={search} onChange={e => setSearch(e.target.value)} /></div>
-          {shown.length === 0 && <p>No pupils found.</p>}
-          {shown.map(s => {
-            const x = summary(s);
-            return (
-              <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "8px 0", flexWrap: "wrap" }}>
-                <span style={{ flex: 1, minWidth: 220 }}>
-                  <b>{s.admissionNo}</b> · {s.fullName}<br />
-                  <small>{x.label}{x.balance !== null ? " · Paid " + naira(x.paid) + " · Balance " + naira(x.balance) : ""}</small>
-                </span>
-                <button type="button" disabled={x.balance !== null && x.balance <= 0}
-                  onClick={() => { setSelected(s); setMsg(""); window.scrollTo(0, 0); }}>Pay</button>
-              </div>
-            );
-          })}
-        </div>
-      </main>
-    </>
-  );
-}
+          const items = schedSnap.exists() ?
