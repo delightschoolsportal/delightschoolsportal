@@ -7,6 +7,7 @@ import { classOptions } from "../branches";
 import { DEFAULT_FEE, naira, scheduleId, ledgerId } from "../fees";
 import FeeSchedule from "./FeeSchedule";
 import Receipt from "./Receipt";
+import Clearance from "./Clearance";
 
 const METHODS = ["Cash", "POS", "Bank Transfer"];
 
@@ -31,6 +32,7 @@ export default function Cashier() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [history, setHistory] = useState(null);
+  const [clearing, setClearing] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [f, setF] = useState({ amount: "", method: "Cash", referenceNo: "", date: today(), note: "" });
   const [msg, setMsg] = useState("");
@@ -152,6 +154,7 @@ export default function Cashier() {
       setReceipt({ r: makeReceipt(student, result.payment), isCopy: false });
       setSelected(null);
       setHistory(null);
+      setClearing(null);
       setF({ amount: "", method: "Cash", referenceNo: "", date: today(), note: "" });
       window.scrollTo(0, 0);
       await load();
@@ -160,6 +163,14 @@ export default function Cashier() {
       else setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
     }
     setBusy(false);
+  }
+
+  function closeClearance(changed) {
+    setClearing(null);
+    if (changed) {
+      setMsg("Results updated.");
+      load();
+    }
   }
 
   const shown = students.filter(s => {
@@ -181,6 +192,18 @@ export default function Cashier() {
         )}
 
         <FeeSchedule />
+
+        {clearing && (
+          <Clearance
+            student={clearing}
+            ledger={ledgers[clearing.id]}
+            period={period}
+            branchId={branchId}
+            section={section}
+            uid={uid}
+            onClose={closeClearance}
+          />
+        )}
 
         {selected && (
           <form className="card" onSubmit={pay}>
@@ -230,24 +253,24 @@ export default function Cashier() {
           {shown.length === 0 && <p>No pupils found.</p>}
           {shown.map(s => {
             const x = summary(s);
-            const hasPayments = (ledgers[s.id]?.payments || []).length > 0;
+            const l = ledgers[s.id];
+            const hasPayments = (l?.payments || []).length > 0;
             return (
               <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "8px 0", flexWrap: "wrap" }}>
                 <span style={{ flex: 1, minWidth: 220 }}>
                   <b>{s.admissionNo}</b> · {s.fullName}<br />
-                  <small>{x.label}{x.balance !== null ? " · Paid " + naira(x.paid) + " · Balance " + naira(x.balance) : ""}</small>
+                  <small>{x.label}{x.balance !== null ? " · Paid " + naira(x.paid) + " · Balance " + naira(x.balance) : ""} · Results: {l && l.resultCleared ? "Released" : "Locked"}</small>
                 </span>
                 {hasPayments && (
                   <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
-                    onClick={() => { setHistory(s); setSelected(null); window.scrollTo(0, 0); }}>Receipts</button>
+                    onClick={() => { setHistory(s); setSelected(null); setClearing(null); window.scrollTo(0, 0); }}>Receipts</button>
                 )}
+                <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
+                  onClick={() => { setClearing(s); setSelected(null); setHistory(null); setMsg(""); window.scrollTo(0, 0); }}>Results</button>
                 <button type="button" disabled={x.balance !== null && x.balance <= 0}
-                  onClick={() => { setSelected(s); setHistory(null); setMsg(""); window.scrollTo(0, 0); }}>Pay</button>
+                  onClick={() => { setSelected(s); setHistory(null); setClearing(null); setMsg(""); window.scrollTo(0, 0); }}>Pay</button>
               </div>
             );
           })}
         </div>
       </main>
-    </>
-  );
-}
