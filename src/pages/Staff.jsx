@@ -30,7 +30,7 @@ export default function StaffManager() {
     ...classes
   ];
 
-  // Subjects available for the chosen class (or the whole level)
+// Subjects available for the chosen class (or the whole level)
   function subjectChoices() {
     if (!pick.cls) return [];
     if (pick.cls.startsWith("ALL:")) {
