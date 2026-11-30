@@ -11,7 +11,7 @@ const TEACHES_SUBJECTS = ["secondary_subject_teacher", "secondary_form_master"];
 export default function StaffManager() {
   const [f, setF] = useState({ fullName: "", email: "", password: "", role: "admission_officer", branchId: "PRI_MAIN", classCode: "" });
   const [assignments, setAssignments] = useState([]);
-  const [pick, setPick] = useState({ cls: "", subject: "" });
+  const [pick, setPick] = useState({ subject: "", classes: [] });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const set = k => e => setF({ ...f, [k]: e.target.value });
@@ -24,45 +24,62 @@ export default function StaffManager() {
   const classes = classOptions(section);
   const classNames = Object.fromEntries(classes);
 
-  // Class choices for subjects: whole levels first ("JSS 1 (all arms)"), then single classes
-  const classChoices = [
-    ...LEVELS[section].map(([code, name]) => ["ALL:" + code, name + " (all arms)"]),
-    ...classes
-  ];
+  // Every subject taught anywhere in this section
+  const subjectOptions = (() => {
+    const seen = {};
+    classes.forEach(([c]) => subjectsForClass(c).forEach(([code, name]) => { seen[code] = name; }));
+    return Object.entries(seen).sort((a, b) => a[1].localeCompare(b[1]));
+  })();
 
- // Subjects available for the chosen class (or the whole level)
-  function subjectChoices() {
-    if (!pick.cls) return [];
-    if (pick.cls.startsWith("ALL:")) {
-      const level = pick.cls.slice(4);
-      const seen = {};
-      classes.map(([c]) => c).filter(c => levelOf(c) === level).forEach(c => {
-        subjectsForClass(c).forEach(([code, name]) => { seen[code] = name; });
-      });
-      return Object.entries(seen);
-    }
-    return subjectsForClass(pick.cls);
+  // Classes that take the chosen subject, grouped by level
+  const validClasses = pick.subject
+    ? classes.filter(([c]) => subjectsForClass(c).some(([code]) => code === pick.subject))
+    : [];
+  const levelGroups = LEVELS[section]
+    .map(([lcode, lname]) => ({ lcode, lname, items: validClasses.filter(([c]) => levelOf(c) === lcode) }))
+    .filter(g => g.items.length > 0);
+
+  function toggleClass(code) {
+    setPick(p => ({
+      ...p,
+      classes: p.classes.includes(code) ? p.classes.filter(x => x !== code) : [...p.classes, code]
+    }));
+  }
+
+  // Ticks or unticks every arm of one level
+  function toggleLevel(items) {
+    const codes = items.map(([c]) => c);
+    const allTicked = codes.every(c => pick.classes.includes(c));
+    setPick({
+      ...pick,
+      classes: allTicked
+        ? pick.classes.filter(c => !codes.includes(c))
+        : [...new Set([...pick.classes, ...codes])]
+    });
   }
 
   function addAssignment() {
-    if (!pick.cls || !pick.subject) return setMsg("Choose a class and a subject first.");
-    const codes = pick.cls.startsWith("ALL:")
-      ? classes.map(([c]) => c).filter(c => levelOf(c) === pick.cls.slice(4))
-      : [pick.cls];
-    const valid = codes.filter(c => subjectsForClass(c).some(([code]) => code === pick.subject));
-    if (valid.length === 0) return setMsg("That subject is not taken in that class.");
+    if (!pick.subject) return setMsg("Choose a subject first.");
+    if (pick.classes.length === 0) return setMsg("Tick at least one class.");
     const next = [...assignments];
-    valid.forEach(c => {
+    pick.classes.forEach(c => {
       if (!next.some(a => a.classCode === c && a.subjectId === pick.subject)) next.push({ classCode: c, subjectId: pick.subject });
     });
     setAssignments(next);
-    setPick({ cls: pick.cls, subject: "" });
+    setPick({ subject: "", classes: [] });
     setMsg("");
   }
 
-  function removeAssignment(i) {
-    setAssignments(assignments.filter((_, n) => n !== i));
+  function removeSubject(subjectId) {
+    setAssignments(assignments.filter(a => a.subjectId !== subjectId));
   }
+
+  // The added subjects, each with the classes ticked for it
+  const bySubject = {};
+  assignments.forEach(a => {
+    if (!bySubject[a.subjectId]) bySubject[a.subjectId] = [];
+    bySubject[a.subjectId].push(a.classCode);
+  });
 
   async function submit(e) {
     e.preventDefault();
@@ -72,7 +89,7 @@ export default function StaffManager() {
     }
     if (needsClass && !f.classCode) return setMsg("Please choose the class.");
     if (f.role === "secondary_subject_teacher" && assignments.length === 0) {
-      return setMsg("Please add at least one class and subject for this teacher.");
+      return setMsg("Please add at least one subject and its classes for this teacher.");
     }
     setBusy(true);
     try {
@@ -98,7 +115,7 @@ export default function StaffManager() {
       setMsg("Created " + f.fullName + " (" + ROLE_TITLES[f.role] + ").");
       setF({ ...f, fullName: "", email: "", password: "", classCode: "" });
       setAssignments([]);
-      setPick({ cls: "", subject: "" });
+      setPick({ subject: "", classes: [] });
     } catch (err) {
       setMsg("Could not create the account (" + (err.code || err.message) + ").");
     }
@@ -119,7 +136,7 @@ export default function StaffManager() {
           {Object.keys(STAFF_ROLES).map(r => <option key={r} value={r}>{ROLE_TITLES[r]}</option>)}
         </select></div>
       <div className="field"><label>Branch</label>
-        <select value={f.branchId} onChange={e => { setF({ ...f, branchId: e.target.value, classCode: "" }); setAssignments([]); setPick({ cls: "", subject: "" }); }}>
+        <select value={f.branchId} onChange={e => { setF({ ...f, branchId: e.target.value, classCode: "" }); setAssignments([]); setPick({ subject: "", classes: [] }); }}>
           {Object.entries(BRANCHES).map(([id, b]) => <option key={id} value={id}>{b.name}</option>)}
         </select></div>
 
@@ -134,27 +151,48 @@ export default function StaffManager() {
       {teachesSubjects && (
         <div className="card" style={{ background: "var(--soft)" }}>
           <h3 style={{ marginTop: 0 }}>Subjects taught{f.role === "secondary_form_master" ? " (if any)" : ""}</h3>
-          <div className="field"><label>Class</label>
-            <select value={pick.cls} onChange={e => setPick({ cls: e.target.value, subject: "" })}>
-              <option value="">Choose a class</option>
-              {classChoices.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select></div>
-          <div className="field"><label>Subject</label>
-            <select value={pick.subject} onChange={e => setPick({ ...pick, subject: e.target.value })}>
-              <option value="">Choose a subject</option>
-              {subjectChoices().map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select></div>
-          <button type="button" onClick={addAssignment}>Add</button>
-          {assignments.length > 0 && (
-            <div style={{ marginTop: 10 }}>
-              {assignments.map((a, i) => (
-                <div key={a.classCode + a.subjectId} style={{ display: "flex", gap: 8, alignItems: "center", margin: "4px 0" }}>
-                  <span style={{ flex: 1 }}>{classNames[a.classCode]} · {SUBJECTS[a.subjectId]}</span>
-                  <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={() => removeAssignment(i)}>Remove</button>
+
+          {Object.keys(bySubject).length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              {Object.entries(bySubject).map(([subjectId, codes]) => (
+                <div key={subjectId} style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0" }}>
+                  <span style={{ flex: 1 }}><b>{SUBJECTS[subjectId]}</b>: {codes.map(c => classNames[c]).join(", ")}</span>
+                  <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={() => removeSubject(subjectId)}>Remove</button>
                 </div>
               ))}
             </div>
           )}
+
+          <div className="field"><label>Subject</label>
+            <select value={pick.subject} onChange={e => setPick({ subject: e.target.value, classes: [] })}>
+              <option value="">Choose a subject</option>
+              {subjectOptions.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </select></div>
+
+          {levelGroups.length > 0 && (
+            <div style={{ marginBottom: 10 }}>
+              <p style={{ margin: "4px 0" }}>Tick the classes this teacher handles:</p>
+              {levelGroups.map(g => {
+                const allTicked = g.items.every(([c]) => pick.classes.includes(c));
+                return (
+                  <div key={g.lcode} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", margin: "6px 0" }}>
+                    <b style={{ minWidth: 60 }}>{g.lname}</b>
+                    <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                      <input type="checkbox" checked={allTicked} onChange={() => toggleLevel(g.items)} style={{ padding: 0 }} /> All
+                    </label>
+                    {g.items.map(([c, name]) => (
+                      <label key={c} style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                        <input type="checkbox" checked={pick.classes.includes(c)} onChange={() => toggleClass(c)} style={{ padding: 0 }} />
+                        {name.replace(g.lname + " ", "")}
+                      </label>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <button type="button" onClick={addAssignment}>Add</button>
         </div>
       )}
 
