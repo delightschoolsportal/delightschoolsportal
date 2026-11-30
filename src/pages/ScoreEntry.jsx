@@ -1,0 +1,153 @@
+import { useEffect, useState } from "react";
+import { doc, getDoc, getDocs, collection, query, where, writeBatch, serverTimestamp } from "firebase/firestore";
+import { db } from "../firebase";
+import { useAuth } from "../AuthContext";
+import { classOptions } from "../branches";
+import { SUBJECTS } from "../subjects";
+import { periodKey } from "../fees";
+import { componentsFor, totalOf, gradeOf } from "../grading";
+
+// assignment = { classId, subjectId }. onClose() goes back to the list.
+export default function ScoreEntry({ assignment, onClose }) {
+  const { profile } = useAuth();
+  const { branchId, section, uid } = profile;
+  const { classId, subjectId } = assignment;
+  const classCode = classId.replace(branchId + "_", "");
+  const className = Object.fromEntries(classOptions(section))[classCode] || classCode;
+
+  const [config, setConfig] = useState(null);
+  const [students, setStudents] = useState([]);
+  const [rows, setRows] = useState({});
+  const [lockedRows, setLockedRows] = useState({});
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const cfgSnap = await getDoc(doc(db, "academicConfig", "active"));
+    if (!cfgSnap.exists()) return setMsg("The Director has not set the current session and term yet.");
+    const cfg = cfgSnap.data();
+    setConfig(cfg);
+
+    const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId), where("classId", "==", classId)));
+    const list = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
+    list.sort((a, b) => a.fullName.localeCompare(b.fullName));
+    setStudents(list);
+
+    const scSnap = await getDocs(query(
+      collection(db, "scores"),
+      where("branchId", "==", branchId), where("session", "==", cfg.session), where("term", "==", cfg.term),
+      where("classId", "==", classId), where("subjectId", "==", subjectId)
+    ));
+    const start = {};
+    const locks = {};
+    scSnap.docs.forEach(d => {
+      const s = d.data();
+      start[s.studentId] = { ca1: String(s.ca1), assign1: String(s.assign1), ca2: String(s.ca2), assign2: String(s.assign2), exam: String(s.exam) };
+      if (s.locked) locks[s.studentId] = true;
+    });
+    setRows(start);
+    setLockedRows(locks);
+  }
+
+  useEffect(() => { load().catch(() => setMsg("Could not load the score sheet.")); }, []);
+
+  const parts = componentsFor(config);
+  const windowLocked = !!(config && config.scoreWindowLocked);
+
+  function setValue(studentId, key, value) {
+    const clean = value.replace(/[^0-9.]/g, "");
+    setRows(r => ({ ...r, [studentId]: { ...(r[studentId] || {}), [key]: clean } }));
+  }
+
+  async function save() {
+    setMsg("");
+    const batch = writeBatch(db);
+    let count = 0;
+    for (const s of students) {
+      const r = rows[s.id] || {};
+      const anyTyped = parts.some(p => r[p.key] !== undefined && r[p.key] !== "");
+      if (!anyTyped || lockedRows[s.id]) continue;
+
+      const values = {};
+      for (const p of parts) {
+        const n = r[p.key] === undefined || r[p.key] === "" ? 0 : Number(r[p.key]);
+        if (!Number.isFinite(n) || n < 0 || n > p.max) {
+          return setMsg("Check " + p.label + " for " + s.fullName + ": it must be between 0 and " + p.max + ".");
+        }
+        values[p.key] = n;
+      }
+      const total = totalOf(values);
+      batch.set(doc(db, "scores", periodKey(config.session, config.term) + "_" + classId + "_" + subjectId + "_" + s.id), {
+        session: config.session, term: config.term, section, branchId, classId, studentId: s.id, subjectId,
+        ...values, total, grade: gradeOf(total).grade,
+        enteredByUid: uid, updatedAt: serverTimestamp(), locked: false
+      });
+      count++;
+    }
+    if (count === 0) return setMsg("There is nothing to save yet.");
+    if (!window.confirm("Save scores for " + count + " pupil(s)?")) return;
+    setBusy(true);
+    try {
+      await batch.commit();
+      setMsg("Saved scores for " + count + " pupil(s).");
+      await load();
+    } catch (err) {
+      setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
+    }
+    setBusy(false);
+  }
+
+  const cell = { padding: "6px 8px", borderBottom: "1px solid var(--line)", textAlign: "left", whiteSpace: "nowrap" };
+
+  return (
+    <div className="card">
+      <h2>{SUBJECTS[subjectId]} · {className}</h2>
+      {config && <p>{config.session} · {config.term}</p>}
+      {windowLocked && <p className="err">Score entry is locked for this term. You can look but not change.</p>}
+
+      {students.length === 0 && <p>No pupils in this class yet.</p>}
+      {students.length > 0 && (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead>
+              <tr>
+                <th style={cell}>Name</th>
+                {parts.map(p => <th key={p.key} style={cell}>{p.label}<br /><small>(max {p.max})</small></th>)}
+                <th style={cell}>Total</th>
+                <th style={cell}>Grade</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map(s => {
+                const r = rows[s.id] || {};
+                const total = totalOf(r);
+                const typed = parts.some(p => r[p.key] !== undefined && r[p.key] !== "");
+                const off = windowLocked || lockedRows[s.id];
+                return (
+                  <tr key={s.id}>
+                    <td style={cell}><b>{s.fullName}</b><br /><small>{s.admissionNo}</small></td>
+                    {parts.map(p => (
+                      <td key={p.key} style={cell}>
+                        <input inputMode="decimal" style={{ width: 64 }} disabled={off}
+                          value={r[p.key] === undefined ? "" : r[p.key]}
+                          onChange={e => setValue(s.id, p.key, e.target.value)} />
+                      </td>
+                    ))}
+                    <td style={cell}><b>{typed ? total : "-"}</b></td>
+                    <td style={cell}><b>{typed ? gradeOf(total).grade : "-"}</b></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+        {!windowLocked && students.length > 0 && <button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save scores"}</button>}
+        <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={onClose}>Back</button>
+      </div>
+      {msg && <p role="status">{msg}</p>}
+    </div>
+  );
+}
