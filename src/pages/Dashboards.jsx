@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { BRANCHES, classOptions } from "../branches";
-import { SUBJECTS } from "../subjects";
+import { SUBJECTS, subjectsForClass } from "../subjects";
 import StaffManager from "./Staff";
 import StaffList from "./StaffList";
 import SessionSettings from "./SessionSettings";
@@ -18,7 +18,7 @@ function Placeholder({ title, note }) {
   );
 }
 
-// The teacher's own subjects and classes. Pressing one opens its score sheet.
+// A secondary teacher's own subjects and classes. Pressing one opens its score sheet.
 function MyClasses() {
   const { profile } = useAuth();
   const [open, setOpen] = useState(null);
@@ -55,8 +55,40 @@ function MyClasses() {
 
 export const Headteacher = () => <Placeholder title="Headteacher dashboard" note="Result approval and branch overview arrive later." />;
 export const Principal = () => <Placeholder title="Principal dashboard" note="Result approval and branch overview arrive later." />;
-export const ClassTeacher = () => <Placeholder title="Class teacher" note="Score entry for Primary arrives later." />;
 export const Student = () => <Placeholder title="Student / Parent" note="Fees, receipts and report cards arrive later." />;
+
+// Primary class teacher: all the subjects for their own class
+export function ClassTeacher() {
+  const { profile } = useAuth();
+  const [open, setOpen] = useState(null);
+  const classId = profile.formClassId;
+  const classCode = classId ? classId.replace(profile.branchId + "_", "") : null;
+  const className = classCode ? Object.fromEntries(classOptions(profile.section))[classCode] : null;
+  const subjects = classCode ? subjectsForClass(classCode) : [];
+
+  return (
+    <>
+      <Shell branchId={profile.branchId} />
+      <main className="wrap">
+        {open ? (
+          <ScoreEntry assignment={{ classId, subjectId: open }} onClose={() => setOpen(null)} />
+        ) : (
+          <div className="card">
+            <h2>Class teacher{className ? " · " + className : ""}</h2>
+            {!classId && <p>No class has been assigned to you yet. Please ask the Director.</p>}
+            {subjects.length > 0 && <p>Choose a subject to enter scores:</p>}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {subjects.map(([code, name]) => (
+                <button key={code} type="button" onClick={() => setOpen(code)}>{name}</button>
+              ))}
+            </div>
+            <p style={{ marginTop: 16 }}>Attendance, ratings and remarks arrive later.</p>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}
 
 export function SubjectTeacher() {
   const { profile } = useAuth();
