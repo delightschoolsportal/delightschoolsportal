@@ -22,14 +22,23 @@ export const ROLE_TITLES = {
   secondary_form_master: "Form Master", student: "Student", parent: "Parent"
 };
 
-// Score parts and their highest marks (can be changed later)
-export const SCORE_COMPONENTS = [
-  { key: "ca1", label: "1st CA", max: 10 },
-  { key: "assign1", label: "1st Assignment", max: 5 },
-  { key: "ca2", label: "2nd CA", max: 10 },
-  { key: "assign2", label: "2nd Assignment", max: 5 },
-  { key: "exam", label: "Exam", max: 70 }
-];
+// Score parts and their highest marks (can be changed later by the Director)
+export const SCORE_PARTS = {
+  primary: [
+    { key: "ca", label: "CA", max: 30 },
+    { key: "exam", label: "Exam", max: 70 }
+  ],
+  secondary: [
+    { key: "ca1", label: "1st CA", max: 10 },
+    { key: "assign1", label: "1st Assignment", max: 5 },
+    { key: "ca2", label: "2nd CA", max: 10 },
+    { key: "assign2", label: "2nd Assignment", max: 5 },
+    { key: "exam", label: "Exam", max: 70 }
+  ]
+};
+
+// Kept so older files keep working (Secondary score parts)
+export const SCORE_COMPONENTS = SCORE_PARTS.secondary;
 
 export const GRADES = [
   { min: 70, grade: "A", remark: "Excellent" },
@@ -49,7 +58,7 @@ export const ARMS = {
 
 // Classes in each section. Format: [code, name, which arms it uses]
 export const LEVELS = {
-  primary: [["CRE","Creche","primary"],["NU1","Nursery 1","primary"],["NU2","Nursery 2","primary"],["P1","Primary 1","primary"],["P2","Primary 2","primary"],["P3","Primary 3","primary"],["P4","Primary 4","primary"],["P5","Primary 5","primary"],["P6","Primary 6","primary"]],
+  primary: [["KG","KG","primary"],["NU1","Nursery 1","primary"],["NU2","Nursery 2","primary"],["P1","Primary 1","primary"],["P2","Primary 2","primary"],["P3","Primary 3","primary"],["P4","Primary 4","primary"],["P5","Primary 5","primary"]],
   secondary: [["JSS1","JSS 1","jss"],["JSS2","JSS 2","jss"],["JSS3","JSS 3","jss"],["SS1","SS 1","ss"],["SS2","SS 2","ss"],["SS3","SS 3","ss"]]
 };
 
