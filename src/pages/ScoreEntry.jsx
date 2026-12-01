@@ -27,6 +27,7 @@ export default function ScoreEntry({ assignment, onClose }) {
     if (!cfgSnap.exists()) return setMsg("The Director has not set the current session and term yet.");
     const cfg = cfgSnap.data();
     setConfig(cfg);
+    const partsNow = componentsFor(cfg, section);
 
     const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId), where("classId", "==", classId)));
     const list = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
@@ -42,7 +43,9 @@ export default function ScoreEntry({ assignment, onClose }) {
     const locks = {};
     scSnap.docs.forEach(d => {
       const s = d.data();
-      start[s.studentId] = { ca1: String(s.ca1), assign1: String(s.assign1), ca2: String(s.ca2), assign2: String(s.assign2), exam: String(s.exam) };
+      const row = {};
+      partsNow.forEach(p => { row[p.key] = s[p.key] === undefined ? "" : String(s[p.key]); });
+      start[s.studentId] = row;
       if (s.locked) locks[s.studentId] = true;
     });
     setRows(start);
@@ -51,7 +54,7 @@ export default function ScoreEntry({ assignment, onClose }) {
 
   useEffect(() => { load().catch(() => setMsg("Could not load the score sheet.")); }, []);
 
-  const parts = componentsFor(config);
+  const parts = componentsFor(config, section);
   const windowLocked = !!(config && config.scoreWindowLocked);
 
   function setValue(studentId, key, value) {
