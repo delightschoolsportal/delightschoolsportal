@@ -6,6 +6,7 @@ import { Shell } from "../components";
 import { classOptions, admissionNo } from "../branches";
 import StudentEditor from "./StudentEditor";
 import StudentLogin from "./StudentLogin";
+import Promotion from "./Promotion";
 
 const CLOUD_NAME = "relkpx2p";
 const UPLOAD_PRESET = "delight_passports_unsigned";
@@ -213,6 +214,8 @@ export default function Admissions() {
             </div>
           ))}
         </div>
+
+        <Promotion />
       </main>
     </>
   );
