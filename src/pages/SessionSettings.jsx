@@ -31,9 +31,10 @@ export default function SessionSettings() {
     if (!window.confirm("Make " + session.trim() + " " + term + " the current term for the whole school?")) return;
     setBusy(true);
     try {
+      // merge: true keeps the other settings (such as the score maximums) as they are
       await setDoc(doc(db, "academicConfig", "active"), {
         session: session.trim(), term: term, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp()
-      });
+      }, { merge: true });
       await addDoc(collection(db, "auditLogs"), {
         actorUid: auth.currentUser.uid, actorRole: "director", branchId: "all", section: "all",
         action: "term_set", targetType: "academicConfig", targetId: "active",
