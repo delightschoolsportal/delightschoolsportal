@@ -8,6 +8,7 @@ import StaffList from "./StaffList";
 import SessionSettings from "./SessionSettings";
 import ScoreEntry from "./ScoreEntry";
 import ClassRecords from "./ClassRecords";
+import HeadReview from "./HeadReview";
 
 function Placeholder({ title, note }) {
   const { profile } = useAuth();
@@ -54,9 +55,20 @@ function MyClasses() {
   );
 }
 
-export const Headteacher = () => <Placeholder title="Headteacher dashboard" note="Result approval and branch overview arrive later." />;
-export const Principal = () => <Placeholder title="Principal dashboard" note="Result approval and branch overview arrive later." />;
 export const Student = () => <Placeholder title="Student / Parent" note="Fees, receipts and report cards arrive later." />;
+
+// Headteacher (Primary) and Principal (Secondary): review, remarks and approval
+function HeadPage() {
+  const { profile } = useAuth();
+  return (
+    <>
+      <Shell branchId={profile.branchId} />
+      <main className="wrap"><HeadReview /></main>
+    </>
+  );
+}
+export const Headteacher = HeadPage;
+export const Principal = HeadPage;
 
 // Primary class teacher: all the subjects for their own class, then attendance, ratings and remarks
 export function ClassTeacher() {
