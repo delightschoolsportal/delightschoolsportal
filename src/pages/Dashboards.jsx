@@ -6,6 +6,8 @@ import { SUBJECTS, subjectsForClass } from "../subjects";
 import StaffManager from "./Staff";
 import StaffList from "./StaffList";
 import SessionSettings from "./SessionSettings";
+import ScoreSettings from "./ScoreSettings";
+import ScoreLock from "./ScoreLock";
 import ScoreEntry from "./ScoreEntry";
 import ClassRecords from "./ClassRecords";
 import HeadReview from "./HeadReview";
@@ -45,13 +47,16 @@ function MyClasses() {
   );
 }
 
-// Headteacher (Primary) and Principal (Secondary): review, remarks and approval
+// Headteacher (Primary) and Principal (Secondary): score lock, review, remarks and approval
 function HeadPage() {
   const { profile } = useAuth();
   return (
     <>
       <Shell branchId={profile.branchId} />
-      <main className="wrap"><HeadReview /></main>
+      <main className="wrap">
+        <ScoreLock />
+        <HeadReview />
+      </main>
     </>
   );
 }
@@ -146,6 +151,7 @@ export function Director() {
       <main className="wrap">
         <div className="card"><h2>Director overview</h2><p>Revenue, debtors and audit logs arrive later.</p></div>
         <SessionSettings />
+        <ScoreSettings />
         <StaffManager />
         <StaffList />
       </main>
