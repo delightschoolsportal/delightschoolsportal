@@ -7,6 +7,7 @@ import StaffManager from "./Staff";
 import StaffList from "./StaffList";
 import SessionSettings from "./SessionSettings";
 import ScoreEntry from "./ScoreEntry";
+import ClassRecords from "./ClassRecords";
 
 function Placeholder({ title, note }) {
   const { profile } = useAuth();
@@ -57,7 +58,7 @@ export const Headteacher = () => <Placeholder title="Headteacher dashboard" note
 export const Principal = () => <Placeholder title="Principal dashboard" note="Result approval and branch overview arrive later." />;
 export const Student = () => <Placeholder title="Student / Parent" note="Fees, receipts and report cards arrive later." />;
 
-// Primary class teacher: all the subjects for their own class
+// Primary class teacher: all the subjects for their own class, then attendance, ratings and remarks
 export function ClassTeacher() {
   const { profile } = useAuth();
   const [open, setOpen] = useState(null);
@@ -73,17 +74,19 @@ export function ClassTeacher() {
         {open ? (
           <ScoreEntry assignment={{ classId, subjectId: open }} onClose={() => setOpen(null)} />
         ) : (
-          <div className="card">
-            <h2>Class teacher{className ? " · " + className : ""}</h2>
-            {!classId && <p>No class has been assigned to you yet. Please ask the Director.</p>}
-            {subjects.length > 0 && <p>Choose a subject to enter scores:</p>}
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {subjects.map(([code, name]) => (
-                <button key={code} type="button" onClick={() => setOpen(code)}>{name}</button>
-              ))}
+          <>
+            <div className="card">
+              <h2>Class teacher{className ? " · " + className : ""}</h2>
+              {!classId && <p>No class has been assigned to you yet. Please ask the Director.</p>}
+              {subjects.length > 0 && <p>Choose a subject to enter scores:</p>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {subjects.map(([code, name]) => (
+                  <button key={code} type="button" onClick={() => setOpen(code)}>{name}</button>
+                ))}
+              </div>
             </div>
-            <p style={{ marginTop: 16 }}>Attendance, ratings and remarks arrive later.</p>
-          </div>
+            {classId && <ClassRecords classId={classId} />}
+          </>
         )}
       </main>
     </>
@@ -100,6 +103,7 @@ export function SubjectTeacher() {
   );
 }
 
+// Secondary form master: attendance, ratings and remarks for their class, plus any subjects they teach
 export function FormMaster() {
   const { profile } = useAuth();
   const classNames = Object.fromEntries(classOptions(profile.section));
@@ -110,8 +114,9 @@ export function FormMaster() {
       <main className="wrap">
         <div className="card">
           <h2>Form master{myClass ? " · " + myClass : ""}</h2>
-          <p>Attendance and remarks arrive later.</p>
+          {!profile.formClassId && <p>No class has been assigned to you yet. Please ask the Director.</p>}
         </div>
+        {profile.formClassId && <ClassRecords classId={profile.formClassId} />}
         {(profile.subjectAssignments || []).length > 0 && <MyClasses />}
       </main>
     </>
