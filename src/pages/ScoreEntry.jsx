@@ -16,6 +16,7 @@ export default function ScoreEntry({ assignment, onClose }) {
   const className = Object.fromEntries(classOptions(section))[classCode] || classCode;
 
   const [config, setConfig] = useState(null);
+  const [branchLocked, setBranchLocked] = useState(false);
   const [students, setStudents] = useState([]);
   const [rows, setRows] = useState({});
   const [lockedRows, setLockedRows] = useState({});
@@ -28,6 +29,9 @@ export default function ScoreEntry({ assignment, onClose }) {
     const cfg = cfgSnap.data();
     setConfig(cfg);
     const partsNow = componentsFor(cfg, section);
+
+    const lockSnap = await getDoc(doc(db, "scoreLocks", branchId + "_" + periodKey(cfg.session, cfg.term)));
+    setBranchLocked(lockSnap.exists() && lockSnap.data().locked === true);
 
     const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId), where("classId", "==", classId)));
     const list = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
@@ -55,7 +59,8 @@ export default function ScoreEntry({ assignment, onClose }) {
   useEffect(() => { load().catch(() => setMsg("Could not load the score sheet.")); }, []);
 
   const parts = componentsFor(config, section);
-  const windowLocked = !!(config && config.scoreWindowLocked);
+  const allLocked = !!(config && config.scoreWindowLocked);
+  const windowLocked = allLocked || branchLocked;
 
   function setValue(studentId, key, value) {
     const clean = value.replace(/[^0-9.]/g, "");
@@ -106,7 +111,11 @@ export default function ScoreEntry({ assignment, onClose }) {
     <div className="card">
       <h2>{SUBJECTS[subjectId]} · {className}</h2>
       {config && <p>{config.session} · {config.term}</p>}
-      {windowLocked && <p className="err">Score entry is locked for this term. You can look but not change.</p>}
+      {windowLocked && (
+        <p className="err">
+          Score entry is locked for this term{allLocked ? " by the Director" : " by your " + (section === "primary" ? "Headteacher" : "Principal")}. You can look but not change.
+        </p>
+      )}
 
       {students.length === 0 && <p>No pupils in this class yet.</p>}
       {students.length > 0 && (
