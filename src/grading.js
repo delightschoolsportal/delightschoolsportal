@@ -2,9 +2,14 @@ import { SCORE_PARTS, GRADES } from "./branches";
 
 // The score parts for a section, with the highest mark for each.
 // Uses the school's own settings if the Director has changed them.
+// Primary settings are stored with a "p_" in front (p_ca, p_exam) so they never mix with Secondary.
 export function componentsFor(config, section) {
   const custom = config && config.componentMax ? config.componentMax : {};
-  return SCORE_PARTS[section].map(c => ({ ...c, max: custom[c.key] !== undefined ? custom[c.key] : c.max }));
+  const prefix = section === "primary" ? "p_" : "";
+  return SCORE_PARTS[section].map(c => {
+    const set = custom[prefix + c.key];
+    return { ...c, max: set !== undefined ? set : c.max };
+  });
 }
 
 // Adds up the scores (empty boxes count as zero)
