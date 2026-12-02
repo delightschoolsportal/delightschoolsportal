@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { classOptions, admissionNo } from "../branches";
 import StudentEditor from "./StudentEditor";
+import StudentLogin from "./StudentLogin";
 
 const CLOUD_NAME = "relkpx2p";
 const UPLOAD_PRESET = "delight_passports_unsigned";
@@ -39,6 +40,7 @@ export default function Admissions() {
   const [fileKey, setFileKey] = useState(0);
   const [list, setList] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [loginFor, setLoginFor] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const set = k => e => setF({ ...f, [k]: e.target.value });
@@ -140,6 +142,14 @@ export default function Admissions() {
     }
   }
 
+  function closeLogin(changed) {
+    setLoginFor(null);
+    if (changed) {
+      setMsg("Login created.");
+      load();
+    }
+  }
+
   return (
     <>
       <Shell branchId={branchId} />
@@ -153,6 +163,10 @@ export default function Admissions() {
             uid={uid}
             onClose={closeEditor}
           />
+        )}
+
+        {loginFor && (
+          <StudentLogin student={loginFor} branchId={branchId} section={section} onClose={closeLogin} />
         )}
 
         <form className="card" onSubmit={register}>
@@ -183,12 +197,19 @@ export default function Admissions() {
           <h2>Registered ({list.length})</h2>
           {list.length === 0 && <p>No {word}s registered yet.</p>}
           {list.map(s => (
-            <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "6px 0" }}>
+            <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "6px 0", flexWrap: "wrap" }}>
               {s.passportUrl
                 ? <img src={thumb(s.passportUrl)} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
                 : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--soft)" }} />}
-              <span style={{ flex: 1 }}><b>{s.admissionNo}</b> · {s.fullName} · {classNames[s.classId.replace(branchId + "_", "")] || s.classId}</span>
-              <button type="button" onClick={() => { setEditing(s); window.scrollTo(0, 0); }}>Edit</button>
+              <span style={{ flex: 1, minWidth: 200 }}>
+                <b>{s.admissionNo}</b> · {s.fullName} · {classNames[s.classId.replace(branchId + "_", "")] || s.classId}
+                {s.studentAuthUid ? " · Login ✓" : ""}
+              </span>
+              {!s.studentAuthUid && (
+                <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
+                  onClick={() => { setLoginFor(s); setEditing(null); window.scrollTo(0, 0); }}>Create login</button>
+              )}
+              <button type="button" onClick={() => { setEditing(s); setLoginFor(null); window.scrollTo(0, 0); }}>Edit</button>
             </div>
           ))}
         </div>
