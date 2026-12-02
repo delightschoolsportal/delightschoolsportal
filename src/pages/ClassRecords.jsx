@@ -1,0 +1,172 @@
+import { useEffect, useState } from "react";
+import { doc, getDocs, setDoc, collection, query, where, serverTimestamp } from "firebase/firestore";
+import { db } from "../firebase";
+import { useAuth } from "../AuthContext";
+import { periodKey } from "../fees";
+import { AFFECTIVE, PSYCHOMOTOR, RATINGS } from "../traits";
+import { getDoc } from "firebase/firestore";
+
+function RatingSelect({ label, value, onChange }) {
+  return (
+    <div className="field">
+      <label>{label}</label>
+      <select value={value === undefined ? "" : value} onChange={e => onChange(e.target.value === "" ? undefined : Number(e.target.value))}>
+        <option value="">Choose</option>
+        {RATINGS.map(([n, name]) => <option key={n} value={n}>{n} · {name}</option>)}
+      </select>
+    </div>
+  );
+}
+
+// classId = the class this teacher looks after
+export default function ClassRecords({ classId }) {
+  const { profile } = useAuth();
+  const { branchId, section, uid } = profile;
+
+  const [config, setConfig] = useState(null);
+  const [students, setStudents] = useState([]);
+  const [summaries, setSummaries] = useState({});
+  const [selected, setSelected] = useState(null);
+  const [f, setF] = useState(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const cfgSnap = await getDoc(doc(db, "academicConfig", "active"));
+    if (!cfgSnap.exists()) return setMsg("The Director has not set the current session and term yet.");
+    const cfg = cfgSnap.data();
+    setConfig(cfg);
+
+    const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId), where("classId", "==", classId)));
+    const list = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
+    list.sort((a, b) => a.fullName.localeCompare(b.fullName));
+    setStudents(list);
+
+    const tSnap = await getDocs(query(
+      collection(db, "studentTermSummaries"),
+      where("branchId", "==", branchId), where("session", "==", cfg.session), where("term", "==", cfg.term), where("classId", "==", classId)
+    ));
+    const map = {};
+    tSnap.docs.forEach(d => { map[d.data().studentId] = d.data(); });
+    setSummaries(map);
+  }
+
+  useEffect(() => { load().catch(() => setMsg("Could not load the class.")); }, []);
+
+  // The days-school-opened number is the same for the whole class, so reuse it
+  function lastDaysOpen() {
+    const any = Object.values(summaries).find(s => s.daysOpen);
+    return any ? String(any.daysOpen) : "";
+  }
+
+  function openPupil(s) {
+    const t = summaries[s.id];
+    setSelected(s);
+    setMsg("");
+    setF({
+      daysPresent: t ? String(t.daysPresent) : "",
+      daysOpen: t ? String(t.daysOpen) : lastDaysOpen(),
+      affective: t && t.affective ? { ...t.affective } : {},
+      psychomotor: t && t.psychomotor ? { ...t.psychomotor } : {},
+      remark: t && t.formTeacherRemark ? t.formTeacherRemark : ""
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function setAll(value) {
+    if (!value) return;
+    const n = Number(value);
+    const a = {};
+    const p = {};
+    AFFECTIVE.forEach(([k]) => { a[k] = n; });
+    PSYCHOMOTOR.forEach(([k]) => { p[k] = n; });
+    setF({ ...f, affective: a, psychomotor: p });
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    setMsg("");
+    const present = Number(f.daysPresent);
+    const open = Number(f.daysOpen);
+    if (!Number.isInteger(present) || !Number.isInteger(open) || present < 0 || open <= 0) return setMsg("Please type the days present and the days the school opened.");
+    if (present > open) return setMsg("Days present cannot be more than the days the school opened.");
+    for (const [k, name] of [...AFFECTIVE, ...PSYCHOMOTOR]) {
+      const v = f.affective[k] !== undefined ? f.affective[k] : f.psychomotor[k];
+      if (v === undefined) return setMsg("Please choose a rating for " + name + ".");
+    }
+    setBusy(true);
+    try {
+      await setDoc(doc(db, "studentTermSummaries", periodKey(config.session, config.term) + "_" + selected.id), {
+        session: config.session, term: config.term, section, branchId, classId, studentId: selected.id,
+        daysPresent: present, daysOpen: open,
+        affective: f.affective, psychomotor: f.psychomotor,
+        formTeacherRemark: f.remark.trim(), remarkByUid: uid, updatedAt: serverTimestamp()
+      }, { merge: true });
+      setMsg("Saved for " + selected.fullName + ".");
+      setSelected(null);
+      setF(null);
+      await load();
+    } catch (err) {
+      setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      {selected && f && (
+        <form className="card" onSubmit={save}>
+          <h2>{selected.fullName}</h2>
+          <p>{selected.admissionNo}{config ? " · " + config.session + " " + config.term : ""}</p>
+
+          <div className="field"><label>Days present</label>
+            <input inputMode="numeric" value={f.daysPresent} onChange={e => setF({ ...f, daysPresent: e.target.value.replace(/[^0-9]/g, "") })} /></div>
+          <div className="field"><label>Number of days the school opened</label>
+            <input inputMode="numeric" value={f.daysOpen} onChange={e => setF({ ...f, daysOpen: e.target.value.replace(/[^0-9]/g, "") })} /></div>
+
+          <div className="field"><label>Set all ratings to</label>
+            <select value="" onChange={e => setAll(e.target.value)}>
+              <option value="">Choose to fill everything, then change what differs</option>
+              {RATINGS.map(([n, name]) => <option key={n} value={n}>{n} · {name}</option>)}
+            </select></div>
+
+          <h3>Character</h3>
+          {AFFECTIVE.map(([k, name]) => (
+            <RatingSelect key={k} label={name} value={f.affective[k]} onChange={v => setF({ ...f, affective: { ...f.affective, [k]: v } })} />
+          ))}
+
+          <h3>Skills</h3>
+          {PSYCHOMOTOR.map(([k, name]) => (
+            <RatingSelect key={k} label={name} value={f.psychomotor[k]} onChange={v => setF({ ...f, psychomotor: { ...f.psychomotor, [k]: v } })} />
+          ))}
+
+          <div className="field"><label>Your remark (up to 300 letters)</label>
+            <textarea rows={3} maxLength={300} value={f.remark} onChange={e => setF({ ...f, remark: e.target.value })}
+              style={{ font: "inherit", padding: 10, borderRadius: 8, border: "1px solid var(--line)" }} /></div>
+
+          <div style={{ display: "flex", gap: 8 }}>
+            <button disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+            <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} disabled={busy} onClick={() => { setSelected(null); setF(null); }}>Cancel</button>
+          </div>
+          {msg && <p role="alert" className="err">{msg}</p>}
+        </form>
+      )}
+
+      <div className="card">
+        <h2>Attendance, ratings and remarks</h2>
+        {config && <p>{config.session} · {config.term}</p>}
+        {!selected && msg && <p role="status">{msg}</p>}
+        {students.length === 0 && <p>No pupils in this class yet.</p>}
+        {students.map(s => {
+          const done = !!summaries[s.id];
+          return (
+            <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "8px 0", flexWrap: "wrap" }}>
+              <span style={{ flex: 1, minWidth: 220 }}><b>{s.fullName}</b><br /><small>{s.admissionNo} · {done ? "Done" : "Not done"}</small></span>
+              <button type="button" onClick={() => openPupil(s)}>{done ? "Edit" : "Fill in"}</button>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
