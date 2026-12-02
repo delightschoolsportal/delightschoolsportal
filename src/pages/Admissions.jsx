@@ -6,6 +6,7 @@ import { Shell } from "../components";
 import { classOptions, admissionNo } from "../branches";
 import StudentEditor from "./StudentEditor";
 import StudentLogin from "./StudentLogin";
+import BulkRegister from "./BulkRegister";
 import Promotion from "./Promotion";
 
 const CLOUD_NAME = "relkpx2p";
@@ -193,6 +194,8 @@ export default function Admissions() {
           <button disabled={busy}>{busy ? "Saving…" : "Register"}</button>
           {msg && <p role="status">{msg}</p>}
         </form>
+
+        <BulkRegister onDone={load} />
 
         <div className="card">
           <h2>Registered ({list.length})</h2>
