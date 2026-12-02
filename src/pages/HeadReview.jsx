@@ -20,6 +20,7 @@ export default function HeadReview() {
   const [scoreCount, setScoreCount] = useState({});
   const [selected, setSelected] = useState(null);
   const [remark, setRemark] = useState("");
+  const [bulkRemark, setBulkRemark] = useState("");
   const [card, setCard] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,6 +70,8 @@ export default function HeadReview() {
     window.scrollTo(0, 0);
   }
 
+  const summaryRef = s => doc(db, "studentTermSummaries", periodKey(config.session, config.term) + "_" + s.id);
+
   // action: "remark" saves the remark only, "approve" saves it and approves, "unapprove" reopens the result
   async function act(action) {
     const t = summaries[selected.id];
@@ -84,7 +87,7 @@ export default function HeadReview() {
     setBusy(true);
     setMsg("");
     try {
-      const ref = doc(db, "studentTermSummaries", periodKey(config.session, config.term) + "_" + selected.id);
+      const ref = summaryRef(selected);
       const changes = { updatedAt: serverTimestamp() };
       if (action !== "unapprove") { changes.headRemark = remark.trim(); changes.headRemarkByUid = uid; }
       if (action === "approve") { changes.approvedByHead = true; changes.approvedByUid = uid; changes.approvedAt = serverTimestamp(); }
@@ -101,6 +104,65 @@ export default function HeadReview() {
       await batch.commit();
       setMsg(action === "approve" ? "Approved." : action === "unapprove" ? "Result reopened." : "Remark saved.");
       setSelected(null);
+      await load();
+    } catch (err) {
+      setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
+    }
+    setBusy(false);
+  }
+
+  // Pupils whose result can be approved in one go
+  const ready = students.filter(s => summaries[s.id] && summaries[s.id].approvedByHead !== true && (scoreCount[s.id] || 0) > 0);
+  const needRemark = ready.filter(s => !summaries[s.id].headRemark);
+  const incomplete = ready.filter(s => (scoreCount[s.id] || 0) < subjectTotal);
+  const approvedList = students.filter(s => summaries[s.id] && summaries[s.id].approvedByHead === true);
+
+  // Writes in groups so a very large class still fits the database's limits
+  async function runBulk(list, makeChanges, auditAction) {
+    for (let i = 0; i < list.length; i += 150) {
+      const batch = writeBatch(db);
+      list.slice(i, i + 150).forEach(s => {
+        const ref = summaryRef(s);
+        batch.update(ref, makeChanges(s));
+        batch.set(doc(collection(db, "auditLogs")), {
+          actorUid: uid, actorRole: role, branchId, section, action: auditAction,
+          targetType: "studentTermSummary", targetId: ref.id, reason: s.fullName + " (bulk)", timestamp: serverTimestamp()
+        });
+      });
+      await batch.commit();
+    }
+  }
+
+  async function approveAll() {
+    setMsg("");
+    if (ready.length === 0) return setMsg("No pupils are ready for approval yet. Each needs attendance and ratings done, and at least one score.");
+    if (needRemark.length > 0 && !bulkRemark.trim()) return setMsg("Please type a remark for the " + needRemark.length + " pupil(s) who do not have one yet.");
+    let text = "Approve " + ready.length + " pupil(s) in this class? The teachers will no longer be able to change them.";
+    if (incomplete.length > 0) text += "\n\n" + incomplete.length + " of them do not have scores for every subject.";
+    if (!window.confirm(text)) return;
+    setBusy(true);
+    try {
+      await runBulk(ready, s => {
+        const c = { approvedByHead: true, approvedByUid: uid, approvedAt: serverTimestamp(), updatedAt: serverTimestamp() };
+        if (!summaries[s.id].headRemark) { c.headRemark = bulkRemark.trim(); c.headRemarkByUid = uid; }
+        return c;
+      }, "result_approved");
+      setMsg("Approved " + ready.length + " pupil(s).");
+      await load();
+    } catch (err) {
+      setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
+    }
+    setBusy(false);
+  }
+
+  async function reopenAll() {
+    setMsg("");
+    if (approvedList.length === 0) return setMsg("No approved results in this class.");
+    if (!window.confirm("Reopen all " + approvedList.length + " approved result(s) in this class so teachers can correct them?")) return;
+    setBusy(true);
+    try {
+      await runBulk(approvedList, () => ({ approvedByHead: false, approvedByUid: uid, approvedAt: serverTimestamp(), updatedAt: serverTimestamp() }), "result_unapproved");
+      setMsg("Reopened " + approvedList.length + " result(s).");
       await load();
     } catch (err) {
       setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
@@ -142,6 +204,23 @@ export default function HeadReview() {
           <select value={classCode} onChange={e => setClassCode(e.target.value)}>
             {classes.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select></div>
+
+        <div className="card" style={{ background: "var(--soft)" }}>
+          <h3 style={{ marginTop: 0 }}>Approve the whole class</h3>
+          <p>{ready.length} pupil(s) ready · {approvedList.length} already approved · {students.length} in the class</p>
+          {needRemark.length > 0 && (
+            <div className="field"><label>Remark for the {needRemark.length} pupil(s) who do not have one yet</label>
+              <textarea rows={2} maxLength={300} value={bulkRemark} onChange={e => setBulkRemark(e.target.value)}
+                style={{ font: "inherit", padding: 10, borderRadius: 8, border: "1px solid var(--line)" }} /></div>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button disabled={busy} onClick={approveAll}>Approve all ready pupils ({ready.length})</button>
+            {approvedList.length > 0 && (
+              <button disabled={busy} style={{ background: "#a4262c", borderColor: "#a4262c" }} onClick={reopenAll}>Reopen all approved ({approvedList.length})</button>
+            )}
+          </div>
+        </div>
+
         {!selected && msg && <p role="status">{msg}</p>}
         {students.length === 0 && <p>No pupils in this class yet.</p>}
         {students.map(s => {
