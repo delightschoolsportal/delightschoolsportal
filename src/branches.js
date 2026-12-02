@@ -25,8 +25,8 @@ export const ROLE_TITLES = {
 // Score parts and their highest marks (can be changed later by the Director)
 export const SCORE_PARTS = {
   primary: [
-    { key: "ca", label: "CA", max: 30 },
-    { key: "exam", label: "Exam", max: 70 }
+    { key: "ca", label: "CA", max: 40 },
+    { key: "exam", label: "Exam", max: 60 }
   ],
   secondary: [
     { key: "ca1", label: "1st CA", max: 10 },
