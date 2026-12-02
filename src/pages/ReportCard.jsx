@@ -14,6 +14,14 @@ function thumb(url) {
   return url.replace("/upload/", "/upload/f_auto,q_auto,w_200,h_200,c_fill,g_face/");
 }
 
+// 1 becomes 1st, 2 becomes 2nd, 11 becomes 11th ...
+function ordinal(n) {
+  const r = n % 100;
+  if (r >= 11 && r <= 13) return n + "th";
+  const last = n % 10;
+  return n + (last === 1 ? "st" : last === 2 ? "nd" : last === 3 ? "rd" : "th");
+}
+
 // student = the pupil (with id). config = { session, term }. onClose() closes the card.
 export default function ReportCard({ student, config, onClose }) {
   const { profile } = useAuth();
@@ -69,6 +77,15 @@ export default function ReportCard({ student, config, onClose }) {
   const grandTotal = withScores.reduce((sum, [code]) => sum + scores[code].total, 0);
   const average = withScores.length ? Math.round((grandTotal / withScores.length) * 10) / 10 : 0;
 
+  // Shrinks the card a little if needed so it always fits one A4 page, then prints
+  function printIt() {
+    const el = area.current;
+    el.style.setProperty("--fit", "1");
+    const fit = Math.min(1, 1090 / el.offsetHeight);
+    el.style.setProperty("--fit", String(fit));
+    window.print();
+  }
+
   async function savePicture() {
     setMsg("Preparing picture…");
     try {
@@ -86,17 +103,18 @@ export default function ReportCard({ student, config, onClose }) {
     }
   }
 
-  const cell = { border: "1px solid #999", padding: "4px 6px", fontSize: 13, textAlign: "center" };
+  const cell = { border: "1px solid #888", padding: "2px 4px", fontSize: 11.5, textAlign: "center" };
   const left = { ...cell, textAlign: "left" };
   const head = { ...cell, background: "#eee", fontWeight: 700 };
 
   return (
     <div className="card">
       <style>{`
+        @page { size: A4; margin: 0; }
         @media print {
           body * { visibility: hidden; }
           #report-area, #report-area * { visibility: visible; }
-          #report-area { position: absolute; left: 0; top: 0; width: 100%; border: none !important; }
+          #report-area { position: absolute; left: 0; top: 0; width: 794px; zoom: var(--fit, 1); border: none !important; border-radius: 0 !important; }
           .no-print { display: none !important; }
         }
       `}</style>
@@ -105,37 +123,39 @@ export default function ReportCard({ student, config, onClose }) {
         {!ready && <p>Loading…</p>}
         {ready && !approved && <p className="err">This result has not been approved yet, so it cannot be printed.</p>}
         {ready && approved && !cleared && <p className="err">The school fees are not cleared, so this result is locked. The Cashier can release it.</p>}
-        {ready && canPrint && <p>Approved and cleared. Ready to print.</p>}
+        {ready && canPrint && <p>Approved and cleared. Ready to print. If a line of web address shows at the bottom of the page, untick "Headers and footers" in the print window.</p>}
       </div>
 
-      <div id="report-area" ref={area} style={{ background: "#fff", color: "#111", padding: 18, border: "1px solid var(--line)", borderRadius: 8 }}>
-        <div style={{ textAlign: "center" }}>
-          {logoOk && <img src={logo} alt="" onError={() => setLogoOk(false)} style={{ height: 70, objectFit: "contain" }} />}
-          <h2 style={{ margin: "4px 0 0" }}>{school}</h2>
-          <div style={{ fontSize: 13 }}>Centre for Academic Excellence</div>
-          <div style={{ margin: "6px 0" }}><BranchBadge branchId={student.branchId} /></div>
-          <h3 style={{ margin: "6px 0" }}>TERMINAL REPORT CARD · {config.session} · {config.term}</h3>
-        </div>
-
-        <div style={{ display: "flex", gap: 14, alignItems: "center", margin: "10px 0", flexWrap: "wrap" }}>
-          {student.passportUrl
-            ? <img src={thumb(student.passportUrl)} alt="" crossOrigin="anonymous" style={{ width: 90, height: 90, objectFit: "cover", borderRadius: 6 }} />
-            : <div style={{ width: 90, height: 90, background: "#eee", borderRadius: 6 }} />}
-          <div style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
-            <div><b>Name:</b> {student.fullName}</div>
-            <div><b>Admission number:</b> {student.admissionNo}</div>
-            <div><b>Class:</b> {className} · <b>Gender:</b> {student.gender}</div>
-            {summary && <div><b>Attendance:</b> {summary.daysPresent} of {summary.daysOpen} days</div>}
+      <div style={{ overflowX: "auto" }}>
+        <div id="report-area" ref={area} style={{ width: 794, background: "#fff", color: "#111", padding: 26, border: "1px solid var(--line)", boxSizing: "border-box" }}>
+          <div style={{ textAlign: "center" }}>
+            {logoOk && <img src={logo} alt="" onError={() => setLogoOk(false)} style={{ height: 56, objectFit: "contain" }} />}
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{school}</div>
+            <div style={{ fontSize: 11 }}>Centre for Academic Excellence</div>
+            <div style={{ margin: "4px 0" }}><BranchBadge branchId={student.branchId} /></div>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>TERMINAL REPORT CARD · {config.session} · {config.term}</div>
           </div>
-        </div>
 
-        <div style={{ overflowX: "auto" }}>
+          <div style={{ display: "flex", gap: 12, alignItems: "center", margin: "8px 0" }}>
+            {student.passportUrl
+              ? <img src={thumb(student.passportUrl)} alt="" crossOrigin="anonymous" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 4 }} />
+              : <div style={{ width: 72, height: 72, background: "#eee", borderRadius: 4 }} />}
+            <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.5 }}>
+              <div><b>Name:</b> {student.fullName}</div>
+              <div><b>Admission number:</b> {student.admissionNo} · <b>Class:</b> {className} · <b>Gender:</b> {student.gender}</div>
+              <div>
+                {summary && <><b>Attendance:</b> {summary.daysPresent} of {summary.daysOpen} days · </>}
+                <b>Position:</b> {summary && summary.position ? ordinal(summary.position) + " of " + summary.classSize : "-"}
+              </div>
+            </div>
+          </div>
+
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead>
               <tr>
                 <th style={head}>Subject</th>
-                {parts.map(p => <th key={p.key} style={head}>{p.label}<br /><small>({p.max})</small></th>)}
-                <th style={head}>Total<br /><small>(100)</small></th>
+                {parts.map(p => <th key={p.key} style={head}>{p.label} ({p.max})</th>)}
+                <th style={head}>Total (100)</th>
                 <th style={head}>Grade</th>
                 <th style={head}>Remark</th>
               </tr>
@@ -160,46 +180,46 @@ export default function ReportCard({ student, config, onClose }) {
               </tr>
             </tbody>
           </table>
-        </div>
 
-        {summary && (
-          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 12 }}>
-            <table style={{ borderCollapse: "collapse", flex: 1, minWidth: 220 }}>
-              <thead><tr><th style={head} colSpan={2}>Character</th></tr></thead>
-              <tbody>
-                {AFFECTIVE.map(([k, name]) => (
-                  <tr key={k}><td style={left}>{name}</td><td style={cell}>{summary.affective ? summary.affective[k] : "-"}</td></tr>
-                ))}
-              </tbody>
-            </table>
-            <table style={{ borderCollapse: "collapse", flex: 1, minWidth: 220 }}>
-              <thead><tr><th style={head} colSpan={2}>Skills</th></tr></thead>
-              <tbody>
-                {PSYCHOMOTOR.map(([k, name]) => (
-                  <tr key={k}><td style={left}>{name}</td><td style={cell}>{summary.psychomotor ? summary.psychomotor[k] : "-"}</td></tr>
-                ))}
-              </tbody>
-            </table>
+          {summary && (
+            <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+              <table style={{ borderCollapse: "collapse", flex: 1 }}>
+                <thead><tr><th style={head} colSpan={2}>Character</th></tr></thead>
+                <tbody>
+                  {AFFECTIVE.map(([k, name]) => (
+                    <tr key={k}><td style={left}>{name}</td><td style={cell}>{summary.affective ? summary.affective[k] : "-"}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <table style={{ borderCollapse: "collapse", flex: 1 }}>
+                <thead><tr><th style={head} colSpan={2}>Skills</th></tr></thead>
+                <tbody>
+                  {PSYCHOMOTOR.map(([k, name]) => (
+                    <tr key={k}><td style={left}>{name}</td><td style={cell}>{summary.psychomotor ? summary.psychomotor[k] : "-"}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div style={{ fontSize: 10.5, marginTop: 6 }}>
+            <b>Ratings:</b> {RATINGS.map(([n]) => n + " = " + ratingName[n]).join(" · ")}<br />
+            <b>Grades:</b> {GRADES.map(g => g.grade + " (" + g.min + "+) " + g.remark).join(" · ")}
           </div>
-        )}
 
-        <div style={{ fontSize: 12, marginTop: 8 }}>
-          <b>Ratings:</b> {RATINGS.map(([n]) => n + " = " + ratingName[n]).join(" · ")}<br />
-          <b>Grades:</b> {GRADES.map(g => g.grade + " (" + g.min + "+) " + g.remark).join(" · ")}
-        </div>
-
-        <div style={{ marginTop: 12, fontSize: 14 }}>
-          <div style={{ borderTop: "1px solid #999", padding: "6px 0" }}>
-            <b>{isPrimary ? "Class teacher's remark:" : "Form master's remark:"}</b> {summary && summary.formTeacherRemark ? summary.formTeacherRemark : "-"}
-          </div>
-          <div style={{ borderTop: "1px solid #999", padding: "6px 0" }}>
-            <b>{isPrimary ? "Headteacher's remark:" : "Principal's remark:"}</b> {summary && summary.headRemark ? summary.headRemark : "-"}
+          <div style={{ marginTop: 8, fontSize: 12.5 }}>
+            <div style={{ borderTop: "1px solid #888", padding: "4px 0" }}>
+              <b>{isPrimary ? "Class teacher's remark:" : "Form master's remark:"}</b> {summary && summary.formTeacherRemark ? summary.formTeacherRemark : "-"}
+            </div>
+            <div style={{ borderTop: "1px solid #888", padding: "4px 0" }}>
+              <b>{isPrimary ? "Headteacher's remark:" : "Principal's remark:"}</b> {summary && summary.headRemark ? summary.headRemark : "-"}
+            </div>
           </div>
         </div>
       </div>
 
       <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-        <button disabled={!canPrint} onClick={() => window.print()}>Print / Save as PDF</button>
+        <button disabled={!canPrint} onClick={printIt}>Print / Save as PDF</button>
         <button disabled={!canPrint} onClick={savePicture}>Save as picture</button>
         <button className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={onClose}>Close</button>
       </div>
