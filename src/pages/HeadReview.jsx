@@ -18,6 +18,7 @@ export default function HeadReview() {
   const [students, setStudents] = useState([]);
   const [summaries, setSummaries] = useState({});
   const [scoreCount, setScoreCount] = useState({});
+  const [totals, setTotals] = useState({});
   const [selected, setSelected] = useState(null);
   const [remark, setRemark] = useState("");
   const [bulkRemark, setBulkRemark] = useState("");
@@ -52,8 +53,14 @@ export default function HeadReview() {
       where("branchId", "==", branchId), where("session", "==", cfg.session), where("term", "==", cfg.term), where("classId", "==", classId)
     ));
     const counts = {};
-    scSnap.docs.forEach(d => { const id = d.data().studentId; counts[id] = (counts[id] || 0) + 1; });
+    const sums = {};
+    scSnap.docs.forEach(d => {
+      const s = d.data();
+      counts[s.studentId] = (counts[s.studentId] || 0) + 1;
+      sums[s.studentId] = (sums[s.studentId] || 0) + s.total;
+    });
     setScoreCount(counts);
+    setTotals(sums);
   }
 
   useEffect(() => {
@@ -72,6 +79,39 @@ export default function HeadReview() {
 
   const summaryRef = s => doc(db, "studentTermSummaries", periodKey(config.session, config.term) + "_" + s.id);
 
+  // Position by total score: 1 + the number of pupils with a higher total. Equal totals share a position.
+  function positionOf(s) {
+    const mine = totals[s.id];
+    if (!mine) return null;
+    const higher = students.filter(o => (totals[o.id] || 0) > mine).length;
+    return { position: higher + 1, classSize: students.length };
+  }
+
+  // Writes in groups so a very large class still fits the database's limits.
+  // Every pupil with a result sheet gets their position; pupils in approveSet are also approved.
+  async function writeAll(approveSet, extraFor, auditAction) {
+    const targets = students.filter(s => summaries[s.id] && (approveSet.includes(s) || positionOf(s)));
+    for (let i = 0; i < targets.length; i += 150) {
+      const batch = writeBatch(db);
+      targets.slice(i, i + 150).forEach(s => {
+        const ref = summaryRef(s);
+        const changes = { updatedAt: serverTimestamp() };
+        const pos = positionOf(s);
+        if (pos) { changes.position = pos.position; changes.classSize = pos.classSize; }
+        if (approveSet.includes(s)) {
+          changes.approvedByHead = true; changes.approvedByUid = uid; changes.approvedAt = serverTimestamp();
+          Object.assign(changes, extraFor(s));
+          batch.set(doc(collection(db, "auditLogs")), {
+            actorUid: uid, actorRole: role, branchId, section, action: auditAction,
+            targetType: "studentTermSummary", targetId: ref.id, reason: s.fullName, timestamp: serverTimestamp()
+          });
+        }
+        batch.update(ref, changes);
+      });
+      await batch.commit();
+    }
+  }
+
   // action: "remark" saves the remark only, "approve" saves it and approves, "unapprove" reopens the result
   async function act(action) {
     const t = summaries[selected.id];
@@ -87,21 +127,23 @@ export default function HeadReview() {
     setBusy(true);
     setMsg("");
     try {
-      const ref = summaryRef(selected);
-      const changes = { updatedAt: serverTimestamp() };
-      if (action !== "unapprove") { changes.headRemark = remark.trim(); changes.headRemarkByUid = uid; }
-      if (action === "approve") { changes.approvedByHead = true; changes.approvedByUid = uid; changes.approvedAt = serverTimestamp(); }
-      if (action === "unapprove") { changes.approvedByHead = false; changes.approvedByUid = uid; changes.approvedAt = serverTimestamp(); }
-      const batch = writeBatch(db);
-      batch.update(ref, changes);
-      if (action !== "remark") {
-        batch.set(doc(collection(db, "auditLogs")), {
-          actorUid: uid, actorRole: role, branchId, section,
-          action: action === "approve" ? "result_approved" : "result_unapproved",
-          targetType: "studentTermSummary", targetId: ref.id, reason: selected.fullName, timestamp: serverTimestamp()
-        });
+      if (action === "approve") {
+        await writeAll([selected], () => ({ headRemark: remark.trim(), headRemarkByUid: uid }), "result_approved");
+      } else {
+        const ref = summaryRef(selected);
+        const changes = { updatedAt: serverTimestamp() };
+        if (action === "remark") { changes.headRemark = remark.trim(); changes.headRemarkByUid = uid; }
+        if (action === "unapprove") { changes.approvedByHead = false; changes.approvedByUid = uid; changes.approvedAt = serverTimestamp(); }
+        const batch = writeBatch(db);
+        batch.update(ref, changes);
+        if (action === "unapprove") {
+          batch.set(doc(collection(db, "auditLogs")), {
+            actorUid: uid, actorRole: role, branchId, section, action: "result_unapproved",
+            targetType: "studentTermSummary", targetId: ref.id, reason: selected.fullName, timestamp: serverTimestamp()
+          });
+        }
+        await batch.commit();
       }
-      await batch.commit();
       setMsg(action === "approve" ? "Approved." : action === "unapprove" ? "Result reopened." : "Remark saved.");
       setSelected(null);
       await load();
@@ -117,22 +159,6 @@ export default function HeadReview() {
   const incomplete = ready.filter(s => (scoreCount[s.id] || 0) < subjectTotal);
   const approvedList = students.filter(s => summaries[s.id] && summaries[s.id].approvedByHead === true);
 
-  // Writes in groups so a very large class still fits the database's limits
-  async function runBulk(list, makeChanges, auditAction) {
-    for (let i = 0; i < list.length; i += 150) {
-      const batch = writeBatch(db);
-      list.slice(i, i + 150).forEach(s => {
-        const ref = summaryRef(s);
-        batch.update(ref, makeChanges(s));
-        batch.set(doc(collection(db, "auditLogs")), {
-          actorUid: uid, actorRole: role, branchId, section, action: auditAction,
-          targetType: "studentTermSummary", targetId: ref.id, reason: s.fullName + " (bulk)", timestamp: serverTimestamp()
-        });
-      });
-      await batch.commit();
-    }
-  }
-
   async function approveAll() {
     setMsg("");
     if (ready.length === 0) return setMsg("No pupils are ready for approval yet. Each needs attendance and ratings done, and at least one score.");
@@ -142,12 +168,22 @@ export default function HeadReview() {
     if (!window.confirm(text)) return;
     setBusy(true);
     try {
-      await runBulk(ready, s => {
-        const c = { approvedByHead: true, approvedByUid: uid, approvedAt: serverTimestamp(), updatedAt: serverTimestamp() };
-        if (!summaries[s.id].headRemark) { c.headRemark = bulkRemark.trim(); c.headRemarkByUid = uid; }
-        return c;
-      }, "result_approved");
-      setMsg("Approved " + ready.length + " pupil(s).");
+      await writeAll(ready, s => (summaries[s.id].headRemark ? {} : { headRemark: bulkRemark.trim(), headRemarkByUid: uid }), "result_approved");
+      setMsg("Approved " + ready.length + " pupil(s). Positions saved.");
+      await load();
+    } catch (err) {
+      setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
+    }
+    setBusy(false);
+  }
+
+  // Recalculates and saves positions only, for example after a score was corrected
+  async function updatePositions() {
+    setMsg("");
+    setBusy(true);
+    try {
+      await writeAll([], () => ({}), "positions_updated");
+      setMsg("Positions updated.");
       await load();
     } catch (err) {
       setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
@@ -161,7 +197,18 @@ export default function HeadReview() {
     if (!window.confirm("Reopen all " + approvedList.length + " approved result(s) in this class so teachers can correct them?")) return;
     setBusy(true);
     try {
-      await runBulk(approvedList, () => ({ approvedByHead: false, approvedByUid: uid, approvedAt: serverTimestamp(), updatedAt: serverTimestamp() }), "result_unapproved");
+      for (let i = 0; i < approvedList.length; i += 150) {
+        const batch = writeBatch(db);
+        approvedList.slice(i, i + 150).forEach(s => {
+          const ref = summaryRef(s);
+          batch.update(ref, { approvedByHead: false, approvedByUid: uid, approvedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+          batch.set(doc(collection(db, "auditLogs")), {
+            actorUid: uid, actorRole: role, branchId, section, action: "result_unapproved",
+            targetType: "studentTermSummary", targetId: ref.id, reason: s.fullName + " (bulk)", timestamp: serverTimestamp()
+          });
+        });
+        await batch.commit();
+      }
       setMsg("Reopened " + approvedList.length + " result(s).");
       await load();
     } catch (err) {
@@ -215,6 +262,7 @@ export default function HeadReview() {
           )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button disabled={busy} onClick={approveAll}>Approve all ready pupils ({ready.length})</button>
+            <button disabled={busy} className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={updatePositions}>Update positions</button>
             {approvedList.length > 0 && (
               <button disabled={busy} style={{ background: "#a4262c", borderColor: "#a4262c" }} onClick={reopenAll}>Reopen all approved ({approvedList.length})</button>
             )}
@@ -231,7 +279,7 @@ export default function HeadReview() {
             <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "8px 0", flexWrap: "wrap" }}>
               <span style={{ flex: 1, minWidth: 220 }}>
                 <b>{s.fullName}</b><br />
-                <small>{s.admissionNo} · Scores {scoreCount[s.id] || 0}/{subjectTotal} · Ratings {done ? "done" : "not done"} · {ok ? "APPROVED" : "Not approved"}</small>
+                <small>{s.admissionNo} · Scores {scoreCount[s.id] || 0}/{subjectTotal} · Ratings {done ? "done" : "not done"} · {ok ? "APPROVED" : "Not approved"}{sm && sm.position ? " · Position " + sm.position + "/" + sm.classSize : ""}</small>
               </span>
               <button type="button" onClick={() => openPupil(s)}>Review</button>
             </div>
