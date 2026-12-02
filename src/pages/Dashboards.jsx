@@ -10,16 +10,6 @@ import ScoreEntry from "./ScoreEntry";
 import ClassRecords from "./ClassRecords";
 import HeadReview from "./HeadReview";
 
-function Placeholder({ title, note }) {
-  const { profile } = useAuth();
-  return (
-    <>
-      <Shell branchId={profile.branchId} />
-      <main className="wrap"><div className="card"><h2>{title}</h2><p>{note}</p></div></main>
-    </>
-  );
-}
-
 // A secondary teacher's own subjects and classes. Pressing one opens its score sheet.
 function MyClasses() {
   const { profile } = useAuth();
@@ -54,8 +44,6 @@ function MyClasses() {
     </div>
   );
 }
-
-export const Student = () => <Placeholder title="Student / Parent" note="Fees, receipts and report cards arrive later." />;
 
 // Headteacher (Primary) and Principal (Secondary): review, remarks and approval
 function HeadPage() {
@@ -138,6 +126,7 @@ export function FormMaster() {
 // The real pages live in their own files
 export { default as Admissions } from "./Admissions";
 export { default as Cashier } from "./Cashier";
+export { default as Student } from "./StudentHome";
 
 export function Director() {
   const [scope, setScope] = useState("all");
