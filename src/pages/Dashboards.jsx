@@ -1,154 +1,81 @@
-import { useState } from "react";
-import { useAuth } from "../AuthContext";
-import { Shell } from "../components";
-import { BRANCHES, classOptions } from "../branches";
-import { SUBJECTS, subjectsForClass } from "../subjects";
-import StaffManager from "./Staff";
-import StaffList from "./StaffList";
-import SessionSettings from "./SessionSettings";
-import ScoreEntry from "./ScoreEntry";
-import ClassRecords from "./ClassRecords";
-import HeadReview from "./HeadReview";
+export const BRANCHES = {
+  PRI_MAIN: { name: "Delight Academy Main Branch", section: "primary", label: "Main" },
+  PRI_NAS:  { name: "Delight Academy Nasarawa Branch", section: "primary", label: "Nasarawa" },
+  PRI_BAK:  { name: "Delight Academy Bakori Branch", section: "primary", label: "Bakori" },
+  PRI_SAB:  { name: "Delight Academy Sabon Layi Branch", section: "primary", label: "Sabon Layi" },
+  SEC_MAIN: { name: "Delight Secondary Main Branch", section: "secondary", label: "Main" },
+  SEC_NAS:  { name: "Delight Secondary Nasarawa Branch", section: "secondary", label: "Nasarawa" },
+  SEC_BAK:  { name: "Delight Secondary Bakori Branch", section: "secondary", label: "Bakori" }
+};
 
-// A secondary teacher's own subjects and classes. Pressing one opens its score sheet.
-function MyClasses() {
-  const { profile } = useAuth();
-  const [open, setOpen] = useState(null);
-  const list = profile.subjectAssignments || [];
-  const classNames = Object.fromEntries(classOptions(profile.section));
+export const ROLE_ROUTES = {
+  director: "/director", headteacher: "/headteacher", principal: "/principal",
+  admission_officer: "/admissions", cashier: "/cashier",
+  primary_class_teacher: "/class-teacher", secondary_subject_teacher: "/subject-teacher",
+  secondary_form_master: "/form-master", student: "/student", parent: "/student"
+};
 
-  if (open) return <ScoreEntry assignment={open} onClose={() => setOpen(null)} />;
+export const ROLE_TITLES = {
+  director: "Director", headteacher: "Headteacher", principal: "Principal",
+  admission_officer: "Admission Officer", cashier: "Cashier",
+  primary_class_teacher: "Class Teacher", secondary_subject_teacher: "Subject Teacher",
+  secondary_form_master: "Form Master", student: "Student", parent: "Parent"
+};
 
-  const bySubject = {};
-  list.forEach(a => {
-    if (!bySubject[a.subjectId]) bySubject[a.subjectId] = [];
-    bySubject[a.subjectId].push(a);
-  });
+// Score parts and their highest marks (can be changed later by the Director)
+export const SCORE_PARTS = {
+  primary: [
+    { key: "ca", label: "CA", max: 40 },
+    { key: "exam", label: "Exam", max: 60 }
+  ],
+  secondary: [
+    { key: "ca1", label: "1st CA", max: 10 },
+    { key: "assign1", label: "1st Assignment", max: 5 },
+    { key: "ca2", label: "2nd CA", max: 10 },
+    { key: "assign2", label: "2nd Assignment", max: 5 },
+    { key: "exam", label: "Exam", max: 70 }
+  ]
+};
 
-  return (
-    <div className="card">
-      <h2>My subjects and classes</h2>
-      {list.length === 0 && <p>No subjects have been assigned to you yet. Please ask the Director.</p>}
-      {Object.entries(bySubject).map(([subjectId, items]) => (
-        <div key={subjectId} style={{ margin: "10px 0" }}>
-          <b>{SUBJECTS[subjectId] || subjectId}</b>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
-            {items.map(a => (
-              <button key={a.classId} type="button" onClick={() => setOpen(a)}>
-                {classNames[a.classId.replace(profile.branchId + "_", "")] || a.classId}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+// Kept so older files keep working (Secondary score parts)
+export const SCORE_COMPONENTS = SCORE_PARTS.secondary;
+
+export const GRADES = [
+  { min: 70, grade: "A", remark: "Excellent" },
+  { min: 60, grade: "B", remark: "Very Good" },
+  { min: 50, grade: "C", remark: "Good" },
+  { min: 45, grade: "D", remark: "Pass" },
+  { min: 40, grade: "E", remark: "Fair" },
+  { min: 0,  grade: "F", remark: "Fail" }
+];
+
+// Arms for each group of classes. Add or remove arms here. Format: [code, name]
+export const ARMS = {
+  primary: [["A","A"],["B","B"],["C","C"]],
+  jss: [["A","A"],["B","B"],["C","C"]],
+  ss: [["HUM","Humanities"],["SCI","Sciences"]]
+};
+
+// Classes in each section. Format: [code, name, which arms it uses]
+export const LEVELS = {
+  primary: [["KG","KG","primary"],["NU1","Nursery 1","primary"],["NU2","Nursery 2","primary"],["P1","Primary 1","primary"],["P2","Primary 2","primary"],["P3","Primary 3","primary"],["P4","Primary 4","primary"],["P5","Primary 5","primary"]],
+  secondary: [["JSS1","JSS 1","jss"],["JSS2","JSS 2","jss"],["JSS3","JSS 3","jss"],["SS1","SS 1","ss"],["SS2","SS 2","ss"],["SS3","SS 3","ss"]]
+};
+
+// Full list of classes for a section, for example ["P4A", "Primary 4 A"]
+export function classOptions(section) {
+  return LEVELS[section].flatMap(([code, name, group]) =>
+    ARMS[group].map(([armCode, armName]) => [code + armCode, name + " " + armName]));
 }
 
-// Headteacher (Primary) and Principal (Secondary): review, remarks and approval
-function HeadPage() {
-  const { profile } = useAuth();
-  return (
-    <>
-      <Shell branchId={profile.branchId} />
-      <main className="wrap"><HeadReview /></main>
-    </>
-  );
-}
-export const Headteacher = HeadPage;
-export const Principal = HeadPage;
+// Staff roles the Director can create, and where each can work
+export const STAFF_ROLES = {
+  headteacher: "primary", principal: "secondary", admission_officer: "both", cashier: "both",
+  primary_class_teacher: "primary", secondary_subject_teacher: "secondary", secondary_form_master: "secondary"
+};
 
-// Primary class teacher: all the subjects for their own class, then attendance, ratings and remarks
-export function ClassTeacher() {
-  const { profile } = useAuth();
-  const [open, setOpen] = useState(null);
-  const classId = profile.formClassId;
-  const classCode = classId ? classId.replace(profile.branchId + "_", "") : null;
-  const className = classCode ? Object.fromEntries(classOptions(profile.section))[classCode] : null;
-  const subjects = classCode ? subjectsForClass(classCode) : [];
-
-  return (
-    <>
-      <Shell branchId={profile.branchId} />
-      <main className="wrap">
-        {open ? (
-          <ScoreEntry assignment={{ classId, subjectId: open }} onClose={() => setOpen(null)} />
-        ) : (
-          <>
-            <div className="card">
-              <h2>Class teacher{className ? " · " + className : ""}</h2>
-              {!classId && <p>No class has been assigned to you yet. Please ask the Director.</p>}
-              {subjects.length > 0 && <p>Choose a subject to enter scores:</p>}
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {subjects.map(([code, name]) => (
-                  <button key={code} type="button" onClick={() => setOpen(code)}>{name}</button>
-                ))}
-              </div>
-            </div>
-            {classId && <ClassRecords classId={classId} />}
-          </>
-        )}
-      </main>
-    </>
-  );
-}
-
-export function SubjectTeacher() {
-  const { profile } = useAuth();
-  return (
-    <>
-      <Shell branchId={profile.branchId} />
-      <main className="wrap"><MyClasses /></main>
-    </>
-  );
-}
-
-// Secondary form master: attendance, ratings and remarks for their class, plus any subjects they teach
-export function FormMaster() {
-  const { profile } = useAuth();
-  const classNames = Object.fromEntries(classOptions(profile.section));
-  const myClass = profile.formClassId ? classNames[profile.formClassId.replace(profile.branchId + "_", "")] : null;
-  return (
-    <>
-      <Shell branchId={profile.branchId} />
-      <main className="wrap">
-        <div className="card">
-          <h2>Form master{myClass ? " · " + myClass : ""}</h2>
-          {!profile.formClassId && <p>No class has been assigned to you yet. Please ask the Director.</p>}
-        </div>
-        {profile.formClassId && <ClassRecords classId={profile.formClassId} />}
-        {(profile.subjectAssignments || []).length > 0 && <MyClasses />}
-      </main>
-    </>
-  );
-}
-
-// The real pages live in their own files
-export { default as Admissions } from "./Admissions";
-export { default as Cashier } from "./Cashier";
-export { default as Student } from "./StudentHome";
-
-export function Director() {
-  const [scope, setScope] = useState("all");
-  const section = BRANCHES[scope] ? BRANCHES[scope].section : scope;
-  const theme = section === "all" ? "director" : section;
-  return (
-    <div data-theme={theme}>
-      <Shell branchId={BRANCHES[scope] ? scope : "all"}>
-        <label htmlFor="sw" style={{ fontSize: ".8rem" }}>View</label>
-        <select id="sw" value={scope} onChange={e => setScope(e.target.value)}>
-          <option value="all">Whole school</option>
-          <option value="primary">All Primary</option>
-          <option value="secondary">All Secondary</option>
-          {Object.entries(BRANCHES).map(([id, b]) => <option key={id} value={id}>{id} · {b.name}</option>)}
-        </select>
-      </Shell>
-      <main className="wrap">
-        <div className="card"><h2>Director overview</h2><p>Revenue, debtors and audit logs arrive later.</p></div>
-        <SessionSettings />
-        <StaffManager />
-        <StaffList />
-      </main>
-    </div>
-  );
+// Makes numbers like DA/MAIN/2026/001 (Primary) or DS/NAS/2026/014 (Secondary)
+export function admissionNo(branchId, year, n) {
+  const [pre, code] = branchId.split("_");
+  return (pre === "PRI" ? "DA" : "DS") + "/" + code + "/" + year + "/" + String(n).padStart(3, "0");
 }
