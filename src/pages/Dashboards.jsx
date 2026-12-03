@@ -11,6 +11,8 @@ import ScoreLock from "./ScoreLock";
 import ScoreEntry from "./ScoreEntry";
 import ClassRecords from "./ClassRecords";
 import ClassLists from "./ClassLists";
+import FeeReport from "./FeeReport";
+import DirectorOverview from "./DirectorOverview";
 import HeadReview from "./HeadReview";
 
 // A secondary teacher's own subjects and classes. Pressing one opens its score sheet.
@@ -48,7 +50,7 @@ function MyClasses() {
   );
 }
 
-// Headteacher (Primary) and Principal (Secondary): score lock, review and approval, class lists
+// Headteacher (Primary) and Principal (Secondary): score lock, review and approval, class lists, fee report
 function HeadPage() {
   const { profile } = useAuth();
   return (
@@ -58,6 +60,7 @@ function HeadPage() {
         <ScoreLock />
         <HeadReview />
         <ClassLists branchId={profile.branchId} />
+        <FeeReport branchId={profile.branchId} />
       </main>
     </>
   );
@@ -151,7 +154,8 @@ export function Director() {
         </select>
       </Shell>
       <main className="wrap">
-        <div className="card"><h2>Director overview</h2><p>Revenue, debtors and audit logs arrive later.</p></div>
+        <DirectorOverview />
+        <FeeReport switchable />
         <ClassLists switchable />
         <SessionSettings />
         <ScoreSettings />
