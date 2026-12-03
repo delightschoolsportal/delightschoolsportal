@@ -3,6 +3,7 @@ import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { BRANCHES, classOptions } from "../branches";
 import { SUBJECTS, subjectsForClass } from "../subjects";
+import Section from "./Section";
 import StaffManager from "./Staff";
 import StaffList from "./StaffList";
 import SessionSettings from "./SessionSettings";
@@ -50,17 +51,25 @@ function MyClasses() {
   );
 }
 
-// Headteacher (Primary) and Principal (Secondary): score lock, review and approval, class lists, fee report
+// Headteacher (Primary) and Principal (Secondary)
 function HeadPage() {
   const { profile } = useAuth();
   return (
     <>
       <Shell branchId={profile.branchId} />
       <main className="wrap">
-        <ScoreLock />
-        <HeadReview />
-        <ClassLists branchId={profile.branchId} />
-        <FeeReport branchId={profile.branchId} />
+        <Section title="Results review and approval" subtitle="Remarks, approval and class positions" defaultOpen>
+          <HeadReview />
+        </Section>
+        <Section title="Score entry lock" subtitle="Lock or unlock score entry for this branch">
+          <ScoreLock />
+        </Section>
+        <Section title="Classes and pupils" subtitle="Class lists and printing">
+          <ClassLists branchId={profile.branchId} />
+        </Section>
+        <Section title="Fee report by class" subtitle="Debtors, part paid and fully paid">
+          <FeeReport branchId={profile.branchId} />
+        </Section>
       </main>
     </>
   );
@@ -95,7 +104,11 @@ export function ClassTeacher() {
                 ))}
               </div>
             </div>
-            {classId && <ClassRecords classId={classId} />}
+            {classId && (
+              <Section title="Attendance, ratings and remarks" subtitle="For each pupil in your class">
+                <ClassRecords classId={classId} />
+              </Section>
+            )}
           </>
         )}
       </main>
@@ -126,8 +139,12 @@ export function FormMaster() {
           <h2>Form master{myClass ? " · " + myClass : ""}</h2>
           {!profile.formClassId && <p>No class has been assigned to you yet. Please ask the Director.</p>}
         </div>
-        {profile.formClassId && <ClassRecords classId={profile.formClassId} />}
         {(profile.subjectAssignments || []).length > 0 && <MyClasses />}
+        {profile.formClassId && (
+          <Section title="Attendance, ratings and remarks" subtitle="For each student in your class" defaultOpen>
+            <ClassRecords classId={profile.formClassId} />
+          </Section>
+        )}
       </main>
     </>
   );
@@ -154,13 +171,27 @@ export function Director() {
         </select>
       </Shell>
       <main className="wrap">
-        <DirectorOverview />
-        <FeeReport switchable />
-        <ClassLists switchable />
-        <SessionSettings />
-        <ScoreSettings />
-        <StaffManager />
-        <StaffList />
+        <Section title="Overview" subtitle="Money by branch and recent activity" defaultOpen>
+          <DirectorOverview />
+        </Section>
+        <Section title="Fee report by class" subtitle="Debtors, part paid and fully paid, with printing">
+          <FeeReport switchable />
+        </Section>
+        <Section title="Classes and pupils" subtitle="Class lists and printing for any branch">
+          <ClassLists switchable />
+        </Section>
+        <Section title="Staff" subtitle="Staff list, deactivate and reset passwords">
+          <StaffList />
+        </Section>
+        <Section title="Create a staff account">
+          <StaffManager />
+        </Section>
+        <Section title="Session and term" subtitle="Which term the whole school is working in">
+          <SessionSettings />
+        </Section>
+        <Section title="Score settings" subtitle="Maximum marks, and lock all score entry">
+          <ScoreSettings />
+        </Section>
       </main>
     </div>
   );
