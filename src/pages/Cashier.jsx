@@ -5,7 +5,9 @@ import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { classOptions } from "../branches";
 import { DEFAULT_FEE, naira, scheduleId, ledgerId } from "../fees";
+import Section from "./Section";
 import FeeSchedule from "./FeeSchedule";
+import FeeReport from "./FeeReport";
 import Receipt from "./Receipt";
 import Clearance from "./Clearance";
 
@@ -24,11 +26,13 @@ function today() {
 export default function Cashier() {
   const { profile } = useAuth();
   const { branchId, section, uid } = profile;
-  const classNames = Object.fromEntries(classOptions(section));
+  const classes = classOptions(section);
+  const classNames = Object.fromEntries(classes);
 
   const [period, setPeriod] = useState(null);
   const [students, setStudents] = useState([]);
   const [ledgers, setLedgers] = useState({});
+  const [current, setCurrent] = useState(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [history, setHistory] = useState(null);
@@ -48,7 +52,7 @@ export default function Cashier() {
 
     const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId)));
     const rows = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
-    rows.sort((a, b) => a.admissionNo.localeCompare(b.admissionNo));
+    rows.sort((a, b) => a.fullName.localeCompare(b.fullName));
     setStudents(rows);
 
     const lSnap = await getDocs(query(
@@ -61,6 +65,22 @@ export default function Cashier() {
   }
 
   useEffect(() => { load().catch(() => setMsg("Could not load the page.")); }, []);
+
+  // One group per class that has pupils, in class order
+  const groups = classes
+    .map(([code, name]) => ({ code, name, rows: students.filter(s => s.classId === branchId + "_" + code) }))
+    .filter(g => g.rows.length > 0);
+
+  // Start on the first class that has pupils
+  useEffect(() => {
+    if (current === null && groups.length > 0) setCurrent(groups[0].code);
+  }, [students]);
+
+  const q = search.trim().toLowerCase();
+  const matches = s => s.fullName.toLowerCase().includes(q) || s.admissionNo.toLowerCase().includes(q);
+  const visibleGroups = q
+    ? groups.map(g => ({ ...g, rows: g.rows.filter(matches) })).filter(g => g.rows.length > 0)
+    : current === "ALL" ? groups : groups.filter(g => g.code === current);
 
   const billedDefault = DEFAULT_FEE[section];
   function summary(s) {
@@ -173,10 +193,7 @@ export default function Cashier() {
     }
   }
 
-  const shown = students.filter(s => {
-    const q = search.trim().toLowerCase();
-    return !q || s.fullName.toLowerCase().includes(q) || s.admissionNo.toLowerCase().includes(q);
-  });
+  const ghost = { color: "var(--ink)", borderColor: "var(--line)" };
 
   return (
     <>
@@ -190,8 +207,6 @@ export default function Cashier() {
             onClose={() => setReceipt(null)}
           />
         )}
-
-        <FeeSchedule />
 
         {clearing && (
           <Clearance
@@ -227,7 +242,7 @@ export default function Cashier() {
               <input value={f.note} onChange={set("note")} /></div>
             <div style={{ display: "flex", gap: 8 }}>
               <button disabled={busy}>{busy ? "Saving…" : "Save payment"}</button>
-              <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} disabled={busy} onClick={() => setSelected(null)}>Cancel</button>
+              <button type="button" className="ghost" style={ghost} disabled={busy} onClick={() => setSelected(null)}>Cancel</button>
             </div>
           </form>
         )}
@@ -241,38 +256,66 @@ export default function Cashier() {
                 <button type="button" onClick={() => { setReceipt({ r: makeReceipt(history, p), isCopy: true }); window.scrollTo(0, 0); }}>View copy</button>
               </div>
             ))}
-            <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={() => setHistory(null)}>Close</button>
+            <button type="button" className="ghost" style={ghost} onClick={() => setHistory(null)}>Close</button>
           </div>
         )}
 
-        <div className="card">
-          <h2>Pupils{period ? " · " + period.session + " " + period.term : ""}</h2>
+        <Section title="Pay pupils" subtitle="Class by class" defaultOpen>
+          {period && <p>{period.session} · {period.term}</p>}
           {msg && <p role="status">{msg}</p>}
-          <div className="field"><label>Search by name or admission number</label>
+
+          <div className="field"><label>Search by name or admission number (looks in every class)</label>
             <input value={search} onChange={e => setSearch(e.target.value)} /></div>
-          {shown.length === 0 && <p>No pupils found.</p>}
-          {shown.map(s => {
-            const x = summary(s);
-            const l = ledgers[s.id];
-            const hasPayments = (l?.payments || []).length > 0;
-            return (
-              <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "8px 0", flexWrap: "wrap" }}>
-                <span style={{ flex: 1, minWidth: 220 }}>
-                  <b>{s.admissionNo}</b> · {s.fullName}<br />
-                  <small>{x.label}{x.balance !== null ? " · Paid " + naira(x.paid) + " · Balance " + naira(x.balance) : ""} · Results: {l && l.resultCleared ? "Released" : "Locked"}</small>
-                </span>
-                {hasPayments && (
-                  <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
-                    onClick={() => { setHistory(s); setSelected(null); setClearing(null); window.scrollTo(0, 0); }}>Receipts</button>
-                )}
-                <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
-                  onClick={() => { setClearing(s); setSelected(null); setHistory(null); setMsg(""); window.scrollTo(0, 0); }}>Results</button>
-                <button type="button" disabled={x.balance !== null && x.balance <= 0}
-                  onClick={() => { setSelected(s); setHistory(null); setClearing(null); setMsg(""); window.scrollTo(0, 0); }}>Pay</button>
-              </div>
-            );
-          })}
-        </div>
+
+          {!q && (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
+              {groups.map(g => (
+                <button key={g.code} type="button" className={current === g.code ? "" : "ghost"}
+                  style={current === g.code ? {} : ghost} onClick={() => setCurrent(g.code)}>{g.name} ({g.rows.length})</button>
+              ))}
+              <button type="button" className={current === "ALL" ? "" : "ghost"}
+                style={current === "ALL" ? {} : ghost} onClick={() => setCurrent("ALL")}>All classes ({students.length})</button>
+            </div>
+          )}
+
+          {students.length === 0 && <p>No pupils registered at this branch yet.</p>}
+          {students.length > 0 && visibleGroups.length === 0 && <p>No pupils found.</p>}
+
+          {visibleGroups.map(g => (
+            <div key={g.code} style={{ margin: "12px 0" }}>
+              <h3 style={{ margin: "0 0 6px" }}>{g.name} ({g.rows.length})</h3>
+              {g.rows.map(s => {
+                const x = summary(s);
+                const l = ledgers[s.id];
+                const hasPayments = (l?.payments || []).length > 0;
+                return (
+                  <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "8px 0", flexWrap: "wrap" }}>
+                    <span style={{ flex: 1, minWidth: 220 }}>
+                      <b>{s.admissionNo}</b> · {s.fullName}<br />
+                      <small>{x.label}{x.balance !== null ? " · Paid " + naira(x.paid) + " · Balance " + naira(x.balance) : ""} · Results: {l && l.resultCleared ? "Released" : "Locked"}</small>
+                    </span>
+                    {hasPayments && (
+                      <button type="button" className="ghost" style={ghost}
+                        onClick={() => { setHistory(s); setSelected(null); setClearing(null); window.scrollTo(0, 0); }}>Receipts</button>
+                    )}
+                    <button type="button" className="ghost" style={ghost}
+                      onClick={() => { setClearing(s); setSelected(null); setHistory(null); setMsg(""); window.scrollTo(0, 0); }}>Results</button>
+                    <button type="button" disabled={x.balance !== null && x.balance <= 0}
+                      onClick={() => { setSelected(s); setHistory(null); setClearing(null); setMsg(""); window.scrollTo(0, 0); }}>Pay</button>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </Section>
+
+        <Section title="Fee report by class" subtitle="Debtors, part paid and fully paid, with printing">
+          <FeeReport branchId={branchId} />
+        </Section>
+
+        <Section title="School fee for this term" subtitle="Set the amount for this branch">
+          <FeeSchedule />
+        </Section>
       </main>
     </>
   );
