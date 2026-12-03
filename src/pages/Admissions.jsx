@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { doc, runTransaction, collection, query, where, getDocs, serverTimestamp } from "firebase/firestore";
+import { useState } from "react";
+import { doc, runTransaction, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
@@ -7,17 +7,13 @@ import { classOptions, admissionNo } from "../branches";
 import StudentEditor from "./StudentEditor";
 import StudentLogin from "./StudentLogin";
 import BulkRegister from "./BulkRegister";
+import ClassLists from "./ClassLists";
 import Promotion from "./Promotion";
 
 const CLOUD_NAME = "relkpx2p";
 const UPLOAD_PRESET = "delight_passports_unsigned";
 const MAX_BYTES = 1048576; // 1 MB
 const OK_TYPES = ["image/jpeg", "image/png", "image/webp"];
-
-// Small, sharp, face-centred version of the picture
-function thumb(url) {
-  return url.replace("/upload/", "/upload/f_auto,q_auto,w_200,h_200,c_fill,g_face/");
-}
 
 async function uploadPassport(file, branchId, section) {
   const body = new FormData();
@@ -34,28 +30,19 @@ export default function Admissions() {
   const { profile } = useAuth();
   const { branchId, section, uid } = profile;
   const classes = classOptions(section);
-  const classNames = Object.fromEntries(classes);
 
   const blank = { fullName: "", gender: "Male", dateOfBirth: "", classCode: classes[0][0], guardianName: "", guardianPhone: "" };
   const [f, setF] = useState(blank);
   const [photo, setPhoto] = useState(null);
   const [fileKey, setFileKey] = useState(0);
-  const [list, setList] = useState([]);
+  const [refresh, setRefresh] = useState(0);
   const [editing, setEditing] = useState(null);
   const [loginFor, setLoginFor] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const set = k => e => setF({ ...f, [k]: e.target.value });
   const word = section === "primary" ? "pupil" : "student";
-
-  async function load() {
-    const snap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId)));
-    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
-    rows.sort((a, b) => a.admissionNo.localeCompare(b.admissionNo));
-    setList(rows);
-  }
-
-  useEffect(() => { load().catch(() => setMsg("Could not load the list.")); }, []);
+  const bump = () => setRefresh(r => r + 1);
 
   function choosePhoto(e) {
     const file = e.target.files[0];
@@ -125,7 +112,7 @@ export default function Admissions() {
       setF(blank);
       setPhoto(null);
       setFileKey(k => k + 1);
-      await load();
+      bump();
     } catch (err) {
       if (err.message === "photo-upload-failed") {
         setMsg("The photo could not be uploaded, so nothing was saved. Try again or choose a different picture.");
@@ -140,7 +127,7 @@ export default function Admissions() {
     setEditing(null);
     if (changed) {
       setMsg("Saved.");
-      load();
+      bump();
     }
   }
 
@@ -148,8 +135,21 @@ export default function Admissions() {
     setLoginFor(null);
     if (changed) {
       setMsg("Login created.");
-      load();
+      bump();
     }
+  }
+
+  // The buttons shown beside each pupil in the class lists
+  function actions(s) {
+    return (
+      <>
+        {!s.studentAuthUid && (
+          <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
+            onClick={() => { setLoginFor(s); setEditing(null); window.scrollTo(0, 0); }}>Create login</button>
+        )}
+        <button type="button" onClick={() => { setEditing(s); setLoginFor(null); window.scrollTo(0, 0); }}>Edit</button>
+      </>
+    );
   }
 
   return (
@@ -195,30 +195,11 @@ export default function Admissions() {
           {msg && <p role="status">{msg}</p>}
         </form>
 
-        <BulkRegister onDone={load} />
+        <BulkRegister onDone={bump} />
 
-        <div className="card">
-          <h2>Registered ({list.length})</h2>
-          {list.length === 0 && <p>No {word}s registered yet.</p>}
-          {list.map(s => (
-            <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "6px 0", flexWrap: "wrap" }}>
-              {s.passportUrl
-                ? <img src={thumb(s.passportUrl)} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
-                : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--soft)" }} />}
-              <span style={{ flex: 1, minWidth: 200 }}>
-                <b>{s.admissionNo}</b> · {s.fullName} · {classNames[s.classId.replace(branchId + "_", "")] || s.classId}
-                {s.studentAuthUid ? " · Login ✓" : ""}
-              </span>
-              {!s.studentAuthUid && (
-                <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
-                  onClick={() => { setLoginFor(s); setEditing(null); window.scrollTo(0, 0); }}>Create login</button>
-              )}
-              <button type="button" onClick={() => { setEditing(s); setLoginFor(null); window.scrollTo(0, 0); }}>Edit</button>
-            </div>
-          ))}
-        </div>
+        <ClassLists branchId={branchId} actions={actions} refreshKey={refresh} />
 
-        <Promotion />
+        <Promotion onDone={bump} />
       </main>
     </>
   );
