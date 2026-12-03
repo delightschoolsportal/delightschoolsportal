@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { doc, getDoc, getDocs, collection, query, where } from "firebase/firestore";
+import { doc, getDoc, getDocs, getCountFromServer, collection, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { BRANCHES, classOptions } from "../branches";
 import { BranchBadge } from "../components";
@@ -10,57 +10,80 @@ function thumb(url) {
 }
 
 // branchId: fixed branch. switchable: lets the Director choose any branch.
-// actions(student): extra buttons for each pupil (the Admission Officer's Edit and Create login).
-// refreshKey: change this number to make the list load again.
+// actions(student): extra buttons for each pupil. refreshKey: change this number to reload.
 export default function ClassLists({ branchId: fixed, switchable, actions, refreshKey }) {
   const [branch, setBranch] = useState(fixed || "PRI_MAIN");
   const branchId = switchable ? branch : fixed;
   const section = BRANCHES[branchId].section;
   const classes = classOptions(section);
-  const classNames = Object.fromEntries(classes);
   const word = section === "primary" ? "pupil" : "student";
   const isPrimary = section === "primary";
 
-  const [students, setStudents] = useState([]);
+  const [counts, setCounts] = useState({});
+  const [loaded, setLoaded] = useState({});
   const [config, setConfig] = useState(null);
-  const [current, setCurrent] = useState("ALL");
+  const [current, setCurrent] = useState(null);
   const [ticked, setTicked] = useState({});
   const [photos, setPhotos] = useState(false);
   const [newPage, setNewPage] = useState(true);
   const [printing, setPrinting] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-
-  useEffect(() => {
-    setCurrent("ALL");
-    setTicked({});
-    setMsg("");
-    async function load() {
-      const snap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId)));
-      setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active"));
-      const c = await getDoc(doc(db, "academicConfig", "active"));
-      setConfig(c.exists() ? c.data() : null);
-    }
-    load().catch(() => setMsg("Could not load the lists."));
-  }, [branchId, refreshKey]);
+  const firstRun = useRef(true);
 
   const byName = (a, b) => a.fullName.localeCompare(b.fullName);
+  const classId = code => branchId + "_" + code;
 
-  // One group per class that has pupils, in class order
-  const groups = classes
-    .map(([code, name]) => ({
-      code, name,
-      rows: students.filter(s => s.classId === branchId + "_" + code).sort(byName)
-    }))
-    .filter(g => g.rows.length > 0);
-
-  const viewGroups = current === "ALL" ? groups : groups.filter(g => g.code === current);
-  const selectedRows = students.filter(s => ticked[s.id]);
-
-  function tickAllInView() {
-    const t = { ...ticked };
-    viewGroups.forEach(g => g.rows.forEach(s => { t[s.id] = true; }));
-    setTicked(t);
+  async function loadCounts() {
+    const res = await Promise.all(classes.map(([code]) =>
+      getCountFromServer(query(collection(db, "students"),
+        where("branchId", "==", branchId), where("classId", "==", classId(code)), where("status", "==", "active")))
+    ));
+    const map = {};
+    classes.forEach(([code], i) => { map[code] = res[i].data().count; });
+    setCounts(map);
   }
+
+  async function loadClass(code) {
+    const snap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId), where("classId", "==", classId(code))));
+    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active").sort(byName);
+    setLoaded(l => ({ ...l, [code]: rows }));
+  }
+
+  // New branch: start fresh
+  useEffect(() => {
+    setCurrent(null);
+    setLoaded({});
+    setTicked({});
+    setMsg("");
+    loadCounts().catch(() => setMsg("Could not load the class counts."));
+    getDoc(doc(db, "academicConfig", "active")).then(c => setConfig(c.exists() ? c.data() : null)).catch(() => {});
+  }, [branchId]);
+
+  // Something changed (edit, registration...): reload the counts and only the class being viewed
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    setLoaded({});
+    loadCounts().catch(() => {});
+    if (current) loadClass(current).catch(() => setMsg("Could not reload the class."));
+  }, [refreshKey]);
+
+  const groups = classes
+    .map(([code, name]) => ({ code, name, count: counts[code] || 0, rows: loaded[code] || [] }))
+    .filter(g => g.count > 0);
+  const total = groups.reduce((n, g) => n + g.count, 0);
+
+  async function openClass(code) {
+    setCurrent(code);
+    if (!loaded[code]) {
+      setBusy(true);
+      try { await loadClass(code); } catch { setMsg("Could not load the class."); }
+      setBusy(false);
+    }
+  }
+
+  const viewGroup = groups.find(g => g.code === current);
+  const selectedRows = Object.values(loaded).flat().filter(s => ticked[s.id]);
 
   function startPrint(title, groupsToPrint) {
     if (groupsToPrint.length === 0) return setMsg("There is nothing to print.");
@@ -72,25 +95,40 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
   }
 
   function printThisClass() {
-    const g = groups.find(x => x.code === current);
-    if (!g) return setMsg("Choose a class first.");
-    startPrint("Class list: " + g.name, [g]);
+    if (!viewGroup) return setMsg("Choose a class first.");
+    startPrint("Class list: " + viewGroup.name, [viewGroup]);
   }
 
   function printSelected() {
     if (selectedRows.length === 0) return setMsg("Tick at least one " + word + " first.");
     const chosen = groups
-      .map(g => ({ ...g, rows: g.rows.filter(s => ticked[s.id]) }))
+      .map(g => ({ ...g, rows: (loaded[g.code] || []).filter(s => ticked[s.id]) }))
       .filter(g => g.rows.length > 0);
     startPrint("Selected " + word + "s", chosen);
   }
 
-  function printBranch() {
-    startPrint("Class lists: " + BRANCHES[branchId].name, groups);
+  // Reads the whole branch once, only when this button is pressed
+  async function printBranch() {
+    if (!window.confirm("This loads all " + total + " " + word + "s of this branch once so they can be printed. Continue?")) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      const snap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId)));
+      const all = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
+      const printGroups = classes
+        .map(([code, name]) => ({ code, name, rows: all.filter(s => s.classId === classId(code)).sort(byName) }))
+        .filter(g => g.rows.length > 0);
+      setBusy(false);
+      startPrint("Class lists: " + BRANCHES[branchId].name, printGroups);
+    } catch {
+      setBusy(false);
+      setMsg("Could not load the branch. Check your internet and try again.");
+    }
   }
 
   const logo = "./" + (isPrimary ? "logo-primary.png" : "logo-secondary.png");
   const cell = { border: "1px solid #888", padding: "3px 5px", fontSize: 12, textAlign: "left" };
+  const ghost = { color: "var(--ink)", borderColor: "var(--line)" };
 
   const printArea = printing && createPortal(
     <div id="list-print-area">
@@ -159,7 +197,7 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
       `}</style>
       {printArea}
 
-      <h2>{switchable ? "Classes and " + word + "s" : "Registered " + word + "s by class"} ({students.length})</h2>
+      <h2>{switchable ? "Classes and " + word + "s" : "Registered " + word + "s by class"} ({total})</h2>
 
       {switchable && (
         <div className="field"><label>Branch</label>
@@ -168,14 +206,11 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
           </select></div>
       )}
 
+      <p style={{ margin: "4px 0" }}>Click a class to see its {word}s.</p>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
-        <button type="button" className={current === "ALL" ? "" : "ghost"}
-          style={current === "ALL" ? {} : { color: "var(--ink)", borderColor: "var(--line)" }}
-          onClick={() => setCurrent("ALL")}>All classes ({students.length})</button>
         {groups.map(g => (
           <button key={g.code} type="button" className={current === g.code ? "" : "ghost"}
-            style={current === g.code ? {} : { color: "var(--ink)", borderColor: "var(--line)" }}
-            onClick={() => setCurrent(g.code)}>{g.name} ({g.rows.length})</button>
+            style={current === g.code ? {} : ghost} onClick={() => openClass(g.code)}>{g.name} ({g.count})</button>
         ))}
       </div>
 
@@ -190,27 +225,28 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
           </label>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {current !== "ALL" && <button type="button" onClick={printThisClass}>Print this class</button>}
-          <button type="button" onClick={printSelected}>Print ticked ({selectedRows.length})</button>
-          <button type="button" onClick={printBranch}>Print the entire branch</button>
+          {current && <button type="button" disabled={busy} onClick={printThisClass}>Print this class</button>}
+          <button type="button" disabled={busy} onClick={printSelected}>Print ticked ({selectedRows.length})</button>
+          <button type="button" disabled={busy} onClick={printBranch}>Print the entire branch</button>
         </div>
       </div>
 
       {msg && <p role="status" className="err">{msg}</p>}
+      {busy && <p>Loading…</p>}
+      {total === 0 && <p>No {word}s registered yet.</p>}
 
-      {viewGroups.length > 0 && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-          <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={tickAllInView}>Tick all shown</button>
-          <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={() => setTicked({})}>Untick all</button>
-        </div>
-      )}
-
-      {students.length === 0 && <p>No {word}s registered yet.</p>}
-
-      {viewGroups.map(g => (
-        <div key={g.code} style={{ margin: "14px 0" }}>
-          <h3 style={{ margin: "0 0 6px" }}>{g.name} ({g.rows.length})</h3>
-          {g.rows.map(s => (
+      {viewGroup && (
+        <div style={{ margin: "14px 0" }}>
+          <h3 style={{ margin: "0 0 6px" }}>{viewGroup.name} ({viewGroup.count})</h3>
+          <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+            <button type="button" className="ghost" style={ghost} onClick={() => {
+              const t = { ...ticked };
+              viewGroup.rows.forEach(s => { t[s.id] = true; });
+              setTicked(t);
+            }}>Tick all shown</button>
+            <button type="button" className="ghost" style={ghost} onClick={() => setTicked({})}>Untick all</button>
+          </div>
+          {viewGroup.rows.map(s => (
             <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "6px 0", flexWrap: "wrap" }}>
               <input type="checkbox" checked={!!ticked[s.id]} onChange={() => setTicked({ ...ticked, [s.id]: !ticked[s.id] })} style={{ padding: 0 }} />
               {s.passportUrl
@@ -224,7 +260,7 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
             </div>
           ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }
