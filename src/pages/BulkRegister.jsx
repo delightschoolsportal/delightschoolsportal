@@ -6,6 +6,9 @@ import { classOptions, admissionNo } from "../branches";
 
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+// A pupil counts as already registered only if name, birth date and guardian all match
+const sameKey = (name, dob, guardian) => norm(name) + "|" + dob + "|" + norm(guardian);
+
 // Splits one line into cells. Works for tab (pasted from Excel), comma or semicolon (CSV).
 function splitLine(line) {
   if (line.includes("\t")) return line.split("\t").map(s => s.trim());
@@ -62,7 +65,7 @@ export default function BulkRegister({ onDone }) {
   async function loadExisting() {
     const snap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId)));
     const map = {};
-    snap.docs.forEach(d => { const s = d.data(); map[norm(s.fullName) + "|" + s.dateOfBirth] = true; });
+    snap.docs.forEach(d => { const s = d.data(); map[sameKey(s.fullName, s.dateOfBirth, s.guardianName)] = true; });
     setExisting(map);
   }
 
@@ -97,10 +100,10 @@ export default function BulkRegister({ onDone }) {
       if (!classCode) errors.push(c[3] && c[3].trim() ? "class not recognised" : "class missing");
       if (!guardianName) errors.push("guardian name missing");
       if (phone.replace(/\D/g, "").length < 7) errors.push("guardian phone missing");
-      const key = norm(fullName) + "|" + dob;
-      if (fullName && dob) {
-        if (existing[key]) errors.push("already registered");
-        else if (seen[key]) errors.push("repeated in this list");
+      if (fullName && dob && guardianName) {
+        const key = sameKey(fullName, dob, guardianName);
+        if (existing[key]) errors.push("already registered (same name, birth date and guardian)");
+        else if (seen[key]) errors.push("repeated in this list (same name, birth date and guardian)");
         seen[key] = true;
       }
       return { n: i + 1, fullName, gender, dob, classCode, guardianName, phone, errors };
