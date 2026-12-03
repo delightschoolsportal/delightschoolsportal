@@ -7,6 +7,7 @@ import { classOptions, admissionNo } from "../branches";
 import StudentEditor from "./StudentEditor";
 import StudentLogin from "./StudentLogin";
 import BulkRegister from "./BulkRegister";
+import Incoming from "./Incoming";
 import ClassLists from "./ClassLists";
 import Promotion from "./Promotion";
 
@@ -170,6 +171,8 @@ export default function Admissions() {
         {loginFor && (
           <StudentLogin student={loginFor} branchId={branchId} section={section} onClose={closeLogin} />
         )}
+
+        {section === "secondary" && <Incoming onDone={bump} />}
 
         <form className="card" onSubmit={register}>
           <h2>Register a new {word}</h2>
