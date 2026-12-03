@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, runTransaction, collection, query, where, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, getDocs, getCountFromServer, runTransaction, collection, query, where, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
@@ -30,7 +30,8 @@ export default function Cashier() {
   const classNames = Object.fromEntries(classes);
 
   const [period, setPeriod] = useState(null);
-  const [students, setStudents] = useState([]);
+  const [counts, setCounts] = useState({});
+  const [loaded, setLoaded] = useState({});
   const [ledgers, setLedgers] = useState({});
   const [current, setCurrent] = useState(null);
   const [search, setSearch] = useState("");
@@ -43,44 +44,65 @@ export default function Cashier() {
   const [busy, setBusy] = useState(false);
   const set = k => e => setF({ ...f, [k]: e.target.value });
 
-  async function load() {
-    const cfg = await getDocs(query(collection(db, "academicConfig")));
-    const active = cfg.docs.find(d => d.id === "active");
-    if (!active) return setMsg("The Director has not set the current session and term yet.");
-    const p = active.data();
-    setPeriod(p);
+  const classId = code => branchId + "_" + code;
 
-    const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId)));
-    const rows = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
-    rows.sort((a, b) => a.fullName.localeCompare(b.fullName));
-    setStudents(rows);
+  // At the start: the term and the number of pupils in each class (cheap). No pupil lists yet.
+  useEffect(() => {
+    async function start() {
+      const cfg = await getDoc(doc(db, "academicConfig", "active"));
+      if (!cfg.exists()) return setMsg("The Director has not set the current session and term yet.");
+      setPeriod(cfg.data());
+      const res = await Promise.all(classes.map(([code]) =>
+        getCountFromServer(query(collection(db, "students"),
+          where("branchId", "==", branchId), where("classId", "==", classId(code)), where("status", "==", "active")))
+      ));
+      const map = {};
+      classes.forEach(([code], i) => { map[code] = res[i].data().count; });
+      setCounts(map);
+    }
+    start().catch(() => setMsg("Could not load the page."));
+  }, []);
 
-    const lSnap = await getDocs(query(
-      collection(db, "feeLedgers"),
-      where("branchId", "==", branchId), where("session", "==", p.session), where("term", "==", p.term)
-    ));
-    const map = {};
-    lSnap.docs.forEach(d => { map[d.data().studentId] = d.data(); });
-    setLedgers(map);
+  const groups = classes
+    .map(([code, name]) => ({ code, name, count: counts[code] || 0, rows: loaded[code] || [] }))
+    .filter(g => g.count > 0);
+
+  // Open the first class automatically
+  useEffect(() => {
+    if (period && current === null && groups.length > 0) openClass(groups[0].code);
+  }, [period, counts]);
+
+  // Loads one class: its pupils and their fee accounts for this term
+  async function openClass(code) {
+    setCurrent(code);
+    if (loaded[code] || !period) return;
+    setBusy(true);
+    try {
+      const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId), where("classId", "==", classId(code))));
+      const rows = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active")
+        .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      const accounts = await Promise.all(rows.map(s => getDoc(doc(db, "feeLedgers", ledgerId(period.session, period.term, s.id)))));
+      const map = {};
+      accounts.forEach((a, i) => { if (a.exists()) map[rows[i].id] = a.data(); });
+      setLedgers(l => ({ ...l, ...map }));
+      setLoaded(l => ({ ...l, [code]: rows }));
+    } catch {
+      setMsg("Could not load the class. Check your internet and try again.");
+    }
+    setBusy(false);
   }
 
-  useEffect(() => { load().catch(() => setMsg("Could not load the page.")); }, []);
-
-  // One group per class that has pupils, in class order
-  const groups = classes
-    .map(([code, name]) => ({ code, name, rows: students.filter(s => s.classId === branchId + "_" + code) }))
-    .filter(g => g.rows.length > 0);
-
-  // Start on the first class that has pupils
-  useEffect(() => {
-    if (current === null && groups.length > 0) setCurrent(groups[0].code);
-  }, [students]);
+  // Re-reads one pupil's fee account (1 read) after a payment or a result change
+  async function refreshLedger(studentId) {
+    const a = await getDoc(doc(db, "feeLedgers", ledgerId(period.session, period.term, studentId)));
+    setLedgers(l => ({ ...l, [studentId]: a.exists() ? a.data() : undefined }));
+  }
 
   const q = search.trim().toLowerCase();
   const matches = s => s.fullName.toLowerCase().includes(q) || s.admissionNo.toLowerCase().includes(q);
   const visibleGroups = q
     ? groups.map(g => ({ ...g, rows: g.rows.filter(matches) })).filter(g => g.rows.length > 0)
-    : current === "ALL" ? groups : groups.filter(g => g.code === current);
+    : groups.filter(g => g.code === current);
 
   const billedDefault = DEFAULT_FEE[section];
   function summary(s) {
@@ -177,7 +199,7 @@ export default function Cashier() {
       setClearing(null);
       setF({ amount: "", method: "Cash", referenceNo: "", date: today(), note: "" });
       window.scrollTo(0, 0);
-      await load();
+      await refreshLedger(student.id);
     } catch (err) {
       if (err.message === "too-much") setMsg("That is more than the pupil owes. Please check the amount.");
       else setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
@@ -185,15 +207,17 @@ export default function Cashier() {
     setBusy(false);
   }
 
-  function closeClearance(changed) {
+  async function closeClearance(changed) {
+    const who = clearing;
     setClearing(null);
-    if (changed) {
+    if (changed && who) {
       setMsg("Results updated.");
-      load();
+      await refreshLedger(who.id);
     }
   }
 
   const ghost = { color: "var(--ink)", borderColor: "var(--line)" };
+  const totalPupils = groups.reduce((n, g) => n + g.count, 0);
 
   return (
     <>
@@ -264,26 +288,25 @@ export default function Cashier() {
           {period && <p>{period.session} · {period.term}</p>}
           {msg && <p role="status">{msg}</p>}
 
-          <div className="field"><label>Search by name or admission number (looks in every class)</label>
+          <div className="field"><label>Search by name or admission number (looks in the classes you have opened)</label>
             <input value={search} onChange={e => setSearch(e.target.value)} /></div>
 
           {!q && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
               {groups.map(g => (
                 <button key={g.code} type="button" className={current === g.code ? "" : "ghost"}
-                  style={current === g.code ? {} : ghost} onClick={() => setCurrent(g.code)}>{g.name} ({g.rows.length})</button>
+                  style={current === g.code ? {} : ghost} onClick={() => openClass(g.code)}>{g.name} ({g.count})</button>
               ))}
-              <button type="button" className={current === "ALL" ? "" : "ghost"}
-                style={current === "ALL" ? {} : ghost} onClick={() => setCurrent("ALL")}>All classes ({students.length})</button>
             </div>
           )}
 
-          {students.length === 0 && <p>No pupils registered at this branch yet.</p>}
-          {students.length > 0 && visibleGroups.length === 0 && <p>No pupils found.</p>}
+          {busy && <p>Loading…</p>}
+          {totalPupils === 0 && period && <p>No pupils registered at this branch yet.</p>}
+          {q && visibleGroups.length === 0 && <p>No match in the classes you have opened. Open the class first, then search.</p>}
 
           {visibleGroups.map(g => (
             <div key={g.code} style={{ margin: "12px 0" }}>
-              <h3 style={{ margin: "0 0 6px" }}>{g.name} ({g.rows.length})</h3>
+              <h3 style={{ margin: "0 0 6px" }}>{g.name} ({g.count})</h3>
               {g.rows.map(s => {
                 const x = summary(s);
                 const l = ledgers[s.id];
