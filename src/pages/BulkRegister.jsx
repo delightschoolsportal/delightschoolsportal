@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { doc, runTransaction, collection, query, where, getDocs, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
@@ -57,22 +57,22 @@ export default function BulkRegister({ onDone }) {
 
   const [text, setText] = useState("");
   const [defaultClass, setDefaultClass] = useState("");
-  const [existing, setExisting] = useState({});
   const [rows, setRows] = useState([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function loadExisting() {
-    const snap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId)));
+  // Looks up who is already registered, but only in the classes that appear in the list
+  async function existingFor(classCodes) {
     const map = {};
-    snap.docs.forEach(d => { const s = d.data(); map[sameKey(s.fullName, s.dateOfBirth, s.guardianName)] = true; });
-    setExisting(map);
+    for (const code of classCodes) {
+      const snap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId), where("classId", "==", branchId + "_" + code)));
+      snap.docs.forEach(d => { const s = d.data(); map[sameKey(s.fullName, s.dateOfBirth, s.guardianName)] = true; });
+    }
+    return map;
   }
 
-  useEffect(() => { loadExisting().catch(() => setMsg("Could not check the existing list.")); }, []);
-
   // Turns the typed or uploaded text into checked rows
-  function check() {
+  async function check() {
     setMsg("");
     const classMap = {};
     classes.forEach(([code, name]) => { classMap[norm(code)] = code; classMap[norm(name)] = code; });
@@ -82,8 +82,7 @@ export default function BulkRegister({ onDone }) {
     if (lines.length === 0) return setMsg("Nothing to check yet. Paste a list or choose a file.");
     if (lines.length > 400) return setMsg("Please register at most 400 at a time.");
 
-    const seen = {};
-    const out = lines.map((line, i) => {
+    const parsed = lines.map((line, i) => {
       const c = splitLine(line);
       const errors = [];
       const fullName = (c[0] || "").replace(/\s+/g, " ").trim();
@@ -100,15 +99,27 @@ export default function BulkRegister({ onDone }) {
       if (!classCode) errors.push(c[3] && c[3].trim() ? "class not recognised" : "class missing");
       if (!guardianName) errors.push("guardian name missing");
       if (phone.replace(/\D/g, "").length < 7) errors.push("guardian phone missing");
-      if (fullName && dob && guardianName) {
-        const key = sameKey(fullName, dob, guardianName);
-        if (existing[key]) errors.push("already registered (same name, birth date and guardian)");
-        else if (seen[key]) errors.push("repeated in this list (same name, birth date and guardian)");
-        seen[key] = true;
-      }
       return { n: i + 1, fullName, gender, dob, classCode, guardianName, phone, errors };
     });
-    setRows(out);
+
+    setBusy(true);
+    try {
+      const codes = [...new Set(parsed.map(r => r.classCode).filter(Boolean))];
+      const existing = await existingFor(codes);
+      const seen = {};
+      parsed.forEach(r => {
+        if (r.fullName && r.dob && r.guardianName) {
+          const key = sameKey(r.fullName, r.dob, r.guardianName);
+          if (existing[key]) r.errors.push("already registered (same name, birth date and guardian)");
+          else if (seen[key]) r.errors.push("repeated in this list (same name, birth date and guardian)");
+          seen[key] = true;
+        }
+      });
+      setRows(parsed);
+    } catch {
+      setMsg("Could not check for pupils already registered. Check your internet and try again.");
+    }
+    setBusy(false);
   }
 
   function readFile(e) {
@@ -183,11 +194,9 @@ export default function BulkRegister({ onDone }) {
       setMsg("Done. Registered " + done + " " + word + "(s): " + first + " to " + last + "." + (bad > 0 ? " " + bad + " row(s) were skipped." : ""));
       setText("");
       setRows([]);
-      await loadExisting();
       if (onDone) onDone();
     } catch (err) {
       setMsg("Stopped after " + done + " registered (" + (err.code || err.message) + "). Check your internet, then paste the list again. Anyone already registered will be recognised and skipped.");
-      await loadExisting();
       if (onDone) onDone();
     }
     setBusy(false);
@@ -214,7 +223,7 @@ export default function BulkRegister({ onDone }) {
         <textarea rows={6} value={text} onChange={e => { setText(e.target.value); setRows([]); }}
           style={{ font: "inherit", padding: 10, borderRadius: 8, border: "1px solid var(--line)" }} /></div>
 
-      <button type="button" onClick={check} disabled={busy}>Check the list</button>
+      <button type="button" onClick={check} disabled={busy}>{busy ? "Checking…" : "Check the list"}</button>
 
       {rows.length > 0 && (
         <>
