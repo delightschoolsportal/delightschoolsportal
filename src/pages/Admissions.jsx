@@ -4,6 +4,7 @@ import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { classOptions, admissionNo } from "../branches";
+import Section from "./Section";
 import StudentEditor from "./StudentEditor";
 import StudentLogin from "./StudentLogin";
 import BulkRegister from "./BulkRegister";
@@ -172,37 +173,48 @@ export default function Admissions() {
           <StudentLogin student={loginFor} branchId={branchId} section={section} onClose={closeLogin} />
         )}
 
-        {section === "secondary" && <Incoming onDone={bump} />}
+        <Section title={"Register a new " + word} defaultOpen>
+          <form className="card" onSubmit={register}>
+            <div className="field"><label>Full name</label>
+              <input required value={f.fullName} onChange={set("fullName")} /></div>
+            <div className="field"><label>Gender</label>
+              <select value={f.gender} onChange={set("gender")}><option>Male</option><option>Female</option></select></div>
+            <div className="field"><label>Date of birth</label>
+              <input type="date" required value={f.dateOfBirth} onChange={set("dateOfBirth")} /></div>
+            <div className="field"><label>Class</label>
+              <select value={f.classCode} onChange={set("classCode")}>
+                {classes.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              </select></div>
+            <div className="field"><label>Guardian name</label>
+              <input required value={f.guardianName} onChange={set("guardianName")} /></div>
+            <div className="field"><label>Guardian phone</label>
+              <input required inputMode="tel" value={f.guardianPhone} onChange={set("guardianPhone")} /></div>
+            <div className="field"><label>Passport photo (optional, jpg, png or webp, under 1 MB)</label>
+              <input key={fileKey} type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+              {photo && <img src={URL.createObjectURL(photo)} alt="Chosen passport" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />}
+            </div>
+            <button disabled={busy}>{busy ? "Saving…" : "Register"}</button>
+            {msg && <p role="status">{msg}</p>}
+          </form>
+        </Section>
 
-        <form className="card" onSubmit={register}>
-          <h2>Register a new {word}</h2>
-          <div className="field"><label>Full name</label>
-            <input required value={f.fullName} onChange={set("fullName")} /></div>
-          <div className="field"><label>Gender</label>
-            <select value={f.gender} onChange={set("gender")}><option>Male</option><option>Female</option></select></div>
-          <div className="field"><label>Date of birth</label>
-            <input type="date" required value={f.dateOfBirth} onChange={set("dateOfBirth")} /></div>
-          <div className="field"><label>Class</label>
-            <select value={f.classCode} onChange={set("classCode")}>
-              {classes.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select></div>
-          <div className="field"><label>Guardian name</label>
-            <input required value={f.guardianName} onChange={set("guardianName")} /></div>
-          <div className="field"><label>Guardian phone</label>
-            <input required inputMode="tel" value={f.guardianPhone} onChange={set("guardianPhone")} /></div>
-          <div className="field"><label>Passport photo (optional, jpg, png or webp, under 1 MB)</label>
-            <input key={fileKey} type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
-            {photo && <img src={URL.createObjectURL(photo)} alt="Chosen passport" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8 }} />}
-          </div>
-          <button disabled={busy}>{busy ? "Saving…" : "Register"}</button>
-          {msg && <p role="status">{msg}</p>}
-        </form>
+        <Section title={"Register many " + word + "s at once"} subtitle="Paste a list or upload a CSV file">
+          <BulkRegister onDone={bump} />
+        </Section>
 
-        <BulkRegister onDone={bump} />
+        {section === "secondary" && (
+          <Section title="Incoming from Primary" subtitle="Admit Primary graduates into JSS 1">
+            <Incoming onDone={bump} />
+          </Section>
+        )}
 
-        <ClassLists branchId={branchId} actions={actions} refreshKey={refresh} />
+        <Section title={word.charAt(0).toUpperCase() + word.slice(1) + "s by class"} subtitle="Edit, create logins and print lists">
+          <ClassLists branchId={branchId} actions={actions} refreshKey={refresh} />
+        </Section>
 
-        <Promotion onDone={bump} />
+        <Section title="Promotion and graduation" subtitle="Move classes up at the end of the year">
+          <Promotion onDone={bump} />
+        </Section>
       </main>
     </>
   );
