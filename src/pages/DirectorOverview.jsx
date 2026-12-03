@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { collection, getCountFromServer, getDocs, limit, orderBy, query, where } from "firebase/firestore";
-import { doc, getDoc } from "firebase/firestore";
+import { collection, getCountFromServer, getDocs, limit, orderBy, query, where, doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
-import { BRANCHES, ROLE_TITLES, classOptions } from "../branches";
+import { BRANCHES, ROLE_TITLES } from "../branches";
 import { DEFAULT_FEE, naira, scheduleId } from "../fees";
 
 // What each kind of record means, in plain words
@@ -40,9 +39,6 @@ export default function DirectorOverview() {
   const [logs, setLogs] = useState([]);
   const [logBranch, setLogBranch] = useState("all");
   const [logSearch, setLogSearch] = useState("");
-  const [debtBranch, setDebtBranch] = useState("PRI_MAIN");
-  const [debtors, setDebtors] = useState(null);
-  const [fees, setFees] = useState({});
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -60,7 +56,6 @@ export default function DirectorOverview() {
       const s = await getDoc(doc(db, "feeSchedules", scheduleId(id, cfg.session, cfg.term)));
       feeMap[id] = s.exists() ? s.data().items.reduce((t, i) => t + i.amount, 0) : DEFAULT_FEE[BRANCHES[id].section];
     }
-    setFees(feeMap);
 
     const counts = await Promise.all(branchIds.map(id =>
       getCountFromServer(query(collection(db, "students"), where("branchId", "==", id), where("status", "==", "active")))
@@ -100,35 +95,6 @@ export default function DirectorOverview() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Pupils who still owe, for the chosen branch
-  useEffect(() => {
-    if (!config || !fees[debtBranch] && fees[debtBranch] !== 0) return;
-    setDebtors(null);
-    async function loadDebtors() {
-      const classNames = Object.fromEntries(classOptions(BRANCHES[debtBranch].section));
-      const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", debtBranch)));
-      const pupils = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
-      const lSnap = await getDocs(query(
-        collection(db, "feeLedgers"),
-        where("branchId", "==", debtBranch), where("session", "==", config.session), where("term", "==", config.term)
-      ));
-      const ledgers = {};
-      lSnap.docs.forEach(d => { ledgers[d.data().studentId] = d.data(); });
-      const rows = pupils.map(s => {
-        const l = ledgers[s.id];
-        const billed = l ? l.totalBilled : fees[debtBranch];
-        const paid = l ? l.totalPaid : 0;
-        return {
-          id: s.id, name: s.fullName, no: s.admissionNo,
-          className: classNames[s.classId.replace(debtBranch + "_", "")] || "",
-          billed, paid, balance: billed - paid, cleared: l ? l.resultCleared : false, phone: s.guardianPhone
-        };
-      }).filter(r => r.balance > 0).sort((a, b) => b.balance - a.balance);
-      setDebtors(rows);
-    }
-    loadDebtors().catch(() => setMsg("Could not load the debtors list."));
-  }, [debtBranch, config, fees]);
-
   const total = summary.reduce((t, r) => ({
     pupils: t.pupils + r.pupils, expected: t.expected + r.expected, collected: t.collected + r.collected, owed: t.owed + r.owed
   }), { pupils: 0, expected: 0, collected: 0, owed: 0 });
@@ -148,7 +114,7 @@ export default function DirectorOverview() {
     <>
       <div className="card">
         <h2>Money by branch</h2>
-        {config && <p>{config.session} · {config.term}. "Expected" counts pupils who have not paid yet at their branch's fee.</p>}
+        {config && <p>{config.session} · {config.term}. "Expected" counts pupils who have not paid yet at their branch's fee. For the class-by-class lists, see the fee report below.</p>}
         {loading && <p>Loading…</p>}
         {msg && <p role="status" className="err">{msg}</p>}
         {summary.length > 0 && (
@@ -176,40 +142,6 @@ export default function DirectorOverview() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
-
-      <div className="card">
-        <h2>Debtors</h2>
-        <div className="field"><label>Branch</label>
-          <select value={debtBranch} onChange={e => setDebtBranch(e.target.value)}>
-            {branchIds.map(id => <option key={id} value={id}>{BRANCHES[id].name}</option>)}
-          </select></div>
-        {debtors === null && <p>Loading…</p>}
-        {debtors && debtors.length === 0 && <p>No one owes anything at this branch.</p>}
-        {debtors && debtors.length > 0 && (
-          <>
-            <p><b>{debtors.length}</b> owing · total <b>{naira(debtors.reduce((t, r) => t + r.balance, 0))}</b></p>
-            <div style={{ overflowX: "auto", maxHeight: 420, overflowY: "auto" }}>
-              <table style={{ borderCollapse: "collapse", width: "100%" }}>
-                <thead>
-                  <tr>
-                    <th style={cell}>Name</th><th style={cell}>Class</th><th style={cell}>Admission no.</th>
-                    <th style={num}>Billed</th><th style={num}>Paid</th><th style={num}>Owes</th><th style={cell}>Guardian phone</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {debtors.map(r => (
-                    <tr key={r.id}>
-                      <td style={cell}>{r.name}</td><td style={cell}>{r.className}</td><td style={cell}>{r.no}</td>
-                      <td style={num}>{naira(r.billed)}</td><td style={num}>{naira(r.paid)}</td><td style={num}><b>{naira(r.balance)}</b></td>
-                      <td style={cell}>{r.phone}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
         )}
       </div>
 
