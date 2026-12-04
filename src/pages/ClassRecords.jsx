@@ -140,7 +140,7 @@ export default function ClassRecords({ classId }) {
             <RatingSelect key={k} label={name} value={f.psychomotor[k]} onChange={v => setF({ ...f, psychomotor: { ...f.psychomotor, [k]: v } })} />
           ))}
 
-          <div className="field"><label>Your remark (up to 300 letters)</label>
+          <div className="field"><label>Your remark (optional: if left empty, the report card writes one automatically)</label>
             <textarea rows={3} maxLength={300} value={f.remark} onChange={e => setF({ ...f, remark: e.target.value })}
               style={{ font: "inherit", padding: 10, borderRadius: 8, border: "1px solid var(--line)" }} /></div>
 
