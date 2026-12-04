@@ -6,6 +6,7 @@ import { classOptions } from "../branches";
 import { SUBJECTS } from "../subjects";
 import { periodKey } from "../fees";
 import { componentsFor, totalOf, gradeOf } from "../grading";
+import ScoreSheet from "./ScoreSheet";
 
 // assignment = { classId, subjectId }. onClose() goes back to the list.
 export default function ScoreEntry({ assignment, onClose }) {
@@ -20,6 +21,7 @@ export default function ScoreEntry({ assignment, onClose }) {
   const [students, setStudents] = useState([]);
   const [rows, setRows] = useState({});
   const [lockedRows, setLockedRows] = useState({});
+  const [sheet, setSheet] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -109,6 +111,8 @@ export default function ScoreEntry({ assignment, onClose }) {
 
   return (
     <div className="card">
+      {sheet && <ScoreSheet data={sheet} onDone={() => setSheet(null)} />}
+
       <h2>{SUBJECTS[subjectId]} · {className}</h2>
       {config && <p>{config.session} · {config.term}</p>}
       {windowLocked && (
@@ -155,8 +159,12 @@ export default function ScoreEntry({ assignment, onClose }) {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         {!windowLocked && students.length > 0 && <button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save scores"}</button>}
+        {students.length > 0 && (
+          <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
+            onClick={() => setSheet({ branchId, className, students, config, subjectName: SUBJECTS[subjectId] })}>Print blank score sheet</button>
+        )}
         <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={onClose}>Back</button>
       </div>
       {msg && <p role="status">{msg}</p>}
