@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext";
 import { classOptions } from "../branches";
 import { subjectsForClass } from "../subjects";
 import { periodKey } from "../fees";
+import { headRemarkFor } from "../remarks";
 import ReportCard from "./ReportCard";
 
 export default function HeadReview() {
@@ -79,6 +80,14 @@ export default function HeadReview() {
 
   const summaryRef = s => doc(db, "studentTermSummaries", periodKey(config.session, config.term) + "_" + s.id);
 
+  // A remark written automatically from the pupil's average score and attendance
+  function autoFor(s) {
+    const n = scoreCount[s.id] || 0;
+    const avg = n ? totals[s.id] / n : 0;
+    const t = summaries[s.id];
+    return headRemarkFor(avg, t && t.daysOpen ? t.daysPresent / t.daysOpen : 1);
+  }
+
   // Position by total score: 1 + the number of pupils with a higher total. Equal totals share a position.
   function positionOf(s) {
     const mine = totals[s.id];
@@ -116,7 +125,7 @@ export default function HeadReview() {
   async function act(action) {
     const t = summaries[selected.id];
     if (!t) return setMsg("The class teacher has not filled in this pupil's attendance and ratings yet.");
-    if (action !== "unapprove" && !remark.trim()) return setMsg("Please write your remark first.");
+    if (action === "remark" && !remark.trim()) return setMsg("Please write your remark first.");
     if (action === "approve") {
       const have = scoreCount[selected.id] || 0;
       if (have === 0) return setMsg("There are no scores for this pupil yet.");
@@ -128,7 +137,7 @@ export default function HeadReview() {
     setMsg("");
     try {
       if (action === "approve") {
-        await writeAll([selected], () => ({ headRemark: remark.trim(), headRemarkByUid: uid }), "result_approved");
+        await writeAll([selected], () => ({ headRemark: remark.trim() || autoFor(selected), headRemarkByUid: uid }), "result_approved");
       } else {
         const ref = summaryRef(selected);
         const changes = { updatedAt: serverTimestamp() };
@@ -162,13 +171,13 @@ export default function HeadReview() {
   async function approveAll() {
     setMsg("");
     if (ready.length === 0) return setMsg("No pupils are ready for approval yet. Each needs attendance and ratings done, and at least one score.");
-    if (needRemark.length > 0 && !bulkRemark.trim()) return setMsg("Please type a remark for the " + needRemark.length + " pupil(s) who do not have one yet.");
     let text = "Approve " + ready.length + " pupil(s) in this class? The teachers will no longer be able to change them.";
+    if (needRemark.length > 0) text += "\n\n" + needRemark.length + " pupil(s) have no remark yet, so one will be written automatically from each pupil's average.";
     if (incomplete.length > 0) text += "\n\n" + incomplete.length + " of them do not have scores for every subject.";
     if (!window.confirm(text)) return;
     setBusy(true);
     try {
-      await writeAll(ready, s => (summaries[s.id].headRemark ? {} : { headRemark: bulkRemark.trim(), headRemarkByUid: uid }), "result_approved");
+      await writeAll(ready, s => (summaries[s.id].headRemark ? {} : { headRemark: bulkRemark.trim() || autoFor(s), headRemarkByUid: uid }), "result_approved");
       setMsg("Approved " + ready.length + " pupil(s). Positions saved.");
       await load();
     } catch (err) {
@@ -230,9 +239,10 @@ export default function HeadReview() {
           <p>{selected.admissionNo} · {scoreCount[selected.id] || 0} of {subjectTotal} subjects scored{approved ? " · APPROVED" : ""}</p>
           {!t && <p className="err">The class teacher has not filled in this pupil's attendance and ratings yet.</p>}
           {t && t.formTeacherRemark && <p><b>Teacher's remark:</b> {t.formTeacherRemark}</p>}
-          <div className="field"><label>Your remark ({word}) · up to 300 letters</label>
+          <div className="field"><label>Your remark ({word}), optional. If left empty, one is written automatically when you approve.</label>
             <textarea rows={3} maxLength={300} disabled={approved} value={remark} onChange={e => setRemark(e.target.value)}
               style={{ font: "inherit", padding: 10, borderRadius: 8, border: "1px solid var(--line)" }} /></div>
+          {!approved && t && (scoreCount[selected.id] || 0) > 0 && <p><small>Automatic remark: {autoFor(selected)}</small></p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {!approved && <button disabled={busy} onClick={() => act("remark")}>Save remark</button>}
             {!approved && <button disabled={busy} onClick={() => act("approve")}>Save and approve</button>}
@@ -256,7 +266,7 @@ export default function HeadReview() {
           <h3 style={{ marginTop: 0 }}>Approve the whole class</h3>
           <p>{ready.length} pupil(s) ready · {approvedList.length} already approved · {students.length} in the class</p>
           {needRemark.length > 0 && (
-            <div className="field"><label>Remark for the {needRemark.length} pupil(s) who do not have one yet</label>
+            <div className="field"><label>Same remark for the {needRemark.length} pupil(s) without one (optional). Leave empty to write each one automatically.</label>
               <textarea rows={2} maxLength={300} value={bulkRemark} onChange={e => setBulkRemark(e.target.value)}
                 style={{ font: "inherit", padding: 10, borderRadius: 8, border: "1px solid var(--line)" }} /></div>
           )}
