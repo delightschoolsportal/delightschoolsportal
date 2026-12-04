@@ -9,6 +9,7 @@ import { SUBJECTS, subjectsForClass } from "../subjects";
 import { AFFECTIVE, PSYCHOMOTOR, RATINGS } from "../traits";
 import { ledgerId } from "../fees";
 import { componentsFor, gradeOf } from "../grading";
+import { classRemark, headRemarkFor } from "../remarks";
 
 function thumb(url) {
   return url.replace("/upload/", "/upload/f_auto,q_auto,w_200,h_200,c_fill,g_face/");
@@ -76,6 +77,7 @@ export default function ReportCard({ student, config, onClose }) {
   const withScores = subjects.filter(([code]) => scores[code]);
   const grandTotal = withScores.reduce((sum, [code]) => sum + scores[code].total, 0);
   const average = withScores.length ? Math.round((grandTotal / withScores.length) * 10) / 10 : 0;
+  const attendanceRate = summary && summary.daysOpen ? summary.daysPresent / summary.daysOpen : 1;
 
   // Shrinks the card a little if needed so it always fits one A4 page, then prints
   function printIt() {
@@ -209,10 +211,10 @@ export default function ReportCard({ student, config, onClose }) {
 
           <div style={{ marginTop: 8, fontSize: 12.5 }}>
             <div style={{ borderTop: "1px solid #888", padding: "4px 0" }}>
-              <b>{isPrimary ? "Class teacher's remark:" : "Form master's remark:"}</b> {summary && summary.formTeacherRemark ? summary.formTeacherRemark : "-"}
+              <b>{isPrimary ? "Class teacher's remark:" : "Form master's remark:"}</b> {summary && summary.formTeacherRemark ? summary.formTeacherRemark : (withScores.length ? classRemark(average, attendanceRate) : "-")}
             </div>
             <div style={{ borderTop: "1px solid #888", padding: "4px 0" }}>
-              <b>{isPrimary ? "Headteacher's remark:" : "Principal's remark:"}</b> {summary && summary.headRemark ? summary.headRemark : "-"}
+              <b>{isPrimary ? "Headteacher's remark:" : "Principal's remark:"}</b> {summary && summary.headRemark ? summary.headRemark : (withScores.length ? headRemarkFor(average, attendanceRate) : "-")}
             </div>
           </div>
         </div>
