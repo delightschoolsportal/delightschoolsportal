@@ -4,6 +4,7 @@ import { doc, getDoc, getDocs, getCountFromServer, collection, query, where } fr
 import { db } from "../firebase";
 import { BRANCHES, classOptions } from "../branches";
 import { BranchBadge } from "../components";
+import ScoreSheet from "./ScoreSheet";
 
 function thumb(url) {
   return url.replace("/upload/", "/upload/f_auto,q_auto,w_100,h_100,c_fill,g_face/");
@@ -27,6 +28,7 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
   const [photos, setPhotos] = useState(false);
   const [newPage, setNewPage] = useState(true);
   const [printing, setPrinting] = useState(null);
+  const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const firstRun = useRef(true);
@@ -97,6 +99,12 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
   function printThisClass() {
     if (!viewGroup) return setMsg("Choose a class first.");
     startPrint("Class list: " + viewGroup.name, [viewGroup]);
+  }
+
+  function printScoreSheet() {
+    if (!viewGroup || viewGroup.rows.length === 0) return setMsg("Choose a class first.");
+    setMsg("");
+    setSheet({ branchId, className: viewGroup.name, students: viewGroup.rows, config, subjectName: "" });
   }
 
   function printSelected() {
@@ -196,6 +204,7 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
         }
       `}</style>
       {printArea}
+      {sheet && <ScoreSheet data={sheet} onDone={() => setSheet(null)} />}
 
       <h2>{switchable ? "Classes and " + word + "s" : "Registered " + word + "s by class"} ({total})</h2>
 
@@ -226,6 +235,7 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {current && <button type="button" disabled={busy} onClick={printThisClass}>Print this class</button>}
+          {current && <button type="button" disabled={busy} onClick={printScoreSheet}>Print blank score sheet</button>}
           <button type="button" disabled={busy} onClick={printSelected}>Print ticked ({selectedRows.length})</button>
           <button type="button" disabled={busy} onClick={printBranch}>Print the entire branch</button>
         </div>
