@@ -41,7 +41,7 @@ export const SUBJECTS = {
   drawing: "Drawing",
   writing: "Writing",
   spelling_pronunciation: "Spelling and Pronunciation",
-  basic_science: "Basic Science",
+  basic_science: "Basic Science And Technology",
   national_value: "National Value",
   irk: "Islamic Religion Knowledge",
   hausa_primary: "Hausa",
