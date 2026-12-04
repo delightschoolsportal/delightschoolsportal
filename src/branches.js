@@ -29,9 +29,8 @@ export const SCORE_PARTS = {
     { key: "exam", label: "Exam", max: 60 }
   ],
   secondary: [
-    { key: "ca1", label: "1st CA", max: 10 },
+    { key: "ca", label: "CA", max: 20 },
     { key: "assign1", label: "1st Assignment", max: 5 },
-    { key: "ca2", label: "2nd CA", max: 10 },
     { key: "assign2", label: "2nd Assignment", max: 5 },
     { key: "exam", label: "Exam", max: 70 }
   ]
