@@ -7,6 +7,7 @@ import { subjectsForClass } from "../subjects";
 import { periodKey } from "../fees";
 import { headRemarkFor } from "../remarks";
 import ReportCard from "./ReportCard";
+import PrintReadyCards from "./PrintReadyCards";
 
 export default function HeadReview() {
   const { profile } = useAuth();
