@@ -63,7 +63,7 @@ const PRIMARY_COMMON = ["maths", "english", "basic_science", "national_value", "
 // The key is the class level, or level plus arm for SS (SS1, SS2HUM, SS2SCI ...).
 export const LEVEL_SUBJECTS = {
   KG: ["number_work", "pre_reading", "moral_education", "oral_communication", "phonetics", "rhymes", "basic_science_kg"],
-  NU1: ["number_work", "pre_reading", "civic_moral", "health_habit", "social_habit", "elementary_science", "queen_primer" "rhymes", "writing", "drawing"],
+  NU1: ["number_work", "pre_reading", "civic_moral", "health_habit", "social_habit", "elementary_science", "queen_primer", "rhymes", "writing", "drawing"],
   NU2: ["number_work", "islamic_studies_irs", "jolly_phonics", "health_habit", "social_habit", "elementary_science", "queen_primer", "drawing", "writing", "spelling_pronunciation"],
   P1: [...PRIMARY_COMMON, "drawing", "writing", "jolly_phonics"],
   P2: [...PRIMARY_COMMON, "drawing", "writing", "jolly_phonics"],
