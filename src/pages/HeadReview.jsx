@@ -264,7 +264,8 @@ export default function HeadReview() {
           </select></div>
 
         <div className="card" style={{ background: "var(--soft)" }}>
-          <h3 style={{ marginTop: 0 }}>Approve the whole class</h3>
+                    <h3 style={{ marginTop: 0 }}>Approve the whole class</h3>
+          <PrintReadyCards students={students} classCode={classCode} config={config} />
           <p>{ready.length} pupil(s) ready · {approvedList.length} already approved · {students.length} in the class</p>
           {needRemark.length > 0 && (
             <div className="field"><label>Same remark for the {needRemark.length} pupil(s) without one (optional). Leave empty to write each one automatically.</label>
