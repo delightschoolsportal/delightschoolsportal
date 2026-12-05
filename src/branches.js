@@ -52,19 +52,24 @@ export const GRADES = [
 export const ARMS = {
   primary: [["A","A"],["B","B"],["C","C"]],
   jss: [["A","A"],["B","B"],["C","C"]],
+  ss1: [["",""]],
   ss: [["HUM","Humanities"],["SCI","Sciences"]]
 };
 
 // Classes in each section. Format: [code, name, which arms it uses]
 export const LEVELS = {
   primary: [["KG","KG","primary"],["NU1","Nursery 1","primary"],["NU2","Nursery 2","primary"],["P1","Primary 1","primary"],["P2","Primary 2","primary"],["P3","Primary 3","primary"],["P4","Primary 4","primary"],["P5","Primary 5","primary"]],
-  secondary: [["JSS1","JSS 1","jss"],["JSS2","JSS 2","jss"],["JSS3","JSS 3","jss"],["SS1","SS 1","ss"],["SS2","SS 2","ss"],["SS3","SS 3","ss"]]
+  secondary: [["JSS1","JSS 1","jss"],["JSS2","JSS 2","jss"],["JSS3","JSS 3","jss"],["SS1","SS 1","ss1"],["SS2","SS 2","ss"],["SS3","SS 3","ss"]]
 };
 
 // Full list of classes for a section, for example ["P4A", "Primary 4 A"]
 export function classOptions(section) {
   return LEVELS[section].flatMap(([code, name, group]) =>
-    ARMS[group].map(([armCode, armName]) => [code + armCode, name + " " + armName]));
+    ARMS[group].map(([armCode, armName]) => [
+      code + armCode,
+      armName ? `${name} ${armName}` : name
+    ])
+  );
 }
 
 // Staff roles the Director can create, and where each can work
