@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { collection, getDocs, doc, writeBatch, serverTimestamp } from "firebase/firestore";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth, db } from "../firebase";
-import { BRANCHES, ROLE_TITLES } from "../branches";
+import { BRANCHES, ROLE_TITLES, STAFF_ROLES } from "../branches";
+import StaffEditor from "./StaffEditor";
 
 export default function StaffList() {
   const [staff, setStaff] = useState([]);
   const [branch, setBranch] = useState("all");
   const [role, setRole] = useState("all");
   const [q, setQ] = useState("");
+  const [editing, setEditing] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -58,14 +60,26 @@ export default function StaffList() {
     setBusy(false);
   }
 
+  function closeEditor(changed) {
+    setEditing(null);
+    if (changed) {
+      setMsg("Changes saved.");
+      load().catch(() => {});
+    }
+  }
+
   const shown = staff.filter(u => {
     if (branch !== "all" && u.branchId !== branch) return false;
     if (role !== "all" && u.role !== role) return false;
     return !q.trim() || u.fullName.toLowerCase().includes(q.trim().toLowerCase());
   });
 
+  const ghost = { color: "var(--ink)", borderColor: "var(--line)" };
+
   return (
     <div className="card">
+      {editing && <StaffEditor user={editing} onClose={closeEditor} />}
+
       <h2>Staff ({shown.length})</h2>
       <div className="field"><label>Search by name</label>
         <input value={q} onChange={e => setQ(e.target.value)} /></div>
@@ -86,6 +100,7 @@ export default function StaffList() {
         const isMe = u.uid === auth.currentUser.uid;
         const off = u.accountStatus !== "active";
         const teaches = u.subjectAssignments ? u.subjectAssignments.length : 0;
+        const canEdit = !isMe && !!STAFF_ROLES[u.role];
         return (
           <div key={u.uid} style={{ display: "flex", gap: 10, alignItems: "center", margin: "10px 0", flexWrap: "wrap", opacity: off ? 0.6 : 1 }}>
             <span style={{ flex: 1, minWidth: 220 }}>
@@ -99,7 +114,8 @@ export default function StaffList() {
             </span>
             {!isMe && u.role !== "director" && (
               <>
-                <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} disabled={busy} onClick={() => resetPassword(u)}>Reset password</button>
+                {canEdit && <button type="button" className="ghost" style={ghost} disabled={busy} onClick={() => { setEditing(u); window.scrollTo(0, 0); }}>Edit</button>}
+                <button type="button" className="ghost" style={ghost} disabled={busy} onClick={() => resetPassword(u)}>Reset password</button>
                 <button type="button" disabled={busy} style={off ? {} : { background: "#a4262c", borderColor: "#a4262c" }} onClick={() => changeStatus(u)}>
                   {off ? "Reactivate" : "Deactivate"}
                 </button>
