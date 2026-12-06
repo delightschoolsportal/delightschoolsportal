@@ -29,7 +29,7 @@ export default function HeadReview() {
   const [busy, setBusy] = useState(false);
 
   const classId = branchId + "_" + classCode;
-  const subjectTotal = subjectsForClass(classCode).length;
+  const subjectTotal = subjectsForClass(classCode, branchId).length;
 
   async function load() {
     const cfgSnap = await getDoc(doc(db, "academicConfig", "active"));
