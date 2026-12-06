@@ -84,8 +84,7 @@ export function ClassTeacher() {
   const classId = profile.formClassId;
   const classCode = classId ? classId.replace(profile.branchId + "_", "") : null;
   const className = classCode ? Object.fromEntries(classOptions(profile.section))[classCode] : null;
-  const subjects = classCode ? subjectsForClass(classCode) : [];
-
+  const subjects = classCode ? subjectsForClass(classCode, profile.branchId) : [];
   return (
     <>
       <Shell branchId={profile.branchId} />
