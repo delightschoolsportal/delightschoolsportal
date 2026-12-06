@@ -48,7 +48,9 @@ export const SUBJECTS = {
   quant_reasoning: "Quantitative Reasoning",
   verbal_reasoning: "Verbal Reasoning",
   spelling: "Spelling",
-  basic_science_kg: "Basic Science"
+  basic_science_kg: "Basic Science",
+  creative_art: "Creative Art",
+  news_conversation: "News and Conversation"
 
 };
 
@@ -85,6 +87,22 @@ export const LEVEL_SUBJECTS = {
   SS3HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "economics"]
 };
 
+// Subject lists that are different at one branch. A class listed here replaces the standard list for that branch only.
+const NAS_P2_TO_5 = ["national_value", "basic_science", "irk", "hausa_primary", "verbal_reasoning", "quant_reasoning", "maths", "english", "spelling", "jolly_phonics"];
+
+export const BRANCH_SUBJECTS = {
+  PRI_NAS: {
+    KG: ["number_work", "pre_reading", "writing", "rhymes", "phonetics", "oral_communication", "moral_education", "basic_science_kg"],
+    NU1: ["pre_reading", "number_work", "queen_primer", "social_habit", "elementary_science", "health_habit", "creative_art", "writing", "rhymes", "spelling"],
+    NU2: ["number_work", "creative_art", "queen_primer", "jolly_phonics", "social_habit", "health_habit", "spelling", "news_conversation", "basic_science_kg", "rhymes", "irk", "writing"],
+    P1: ["maths", "english", "national_value", "basic_science", "jolly_phonics", "irk", "drawing", "writing", "spelling", "quant_reasoning", "verbal_reasoning"],
+    P2: NAS_P2_TO_5,
+    P3: NAS_P2_TO_5,
+    P4: NAS_P2_TO_5,
+    P5: NAS_P2_TO_5
+  }
+};
+
 // Finds the class level from a class code: "JSS1A" becomes "JSS1", "SS1HUM" becomes "SS1"
 export function levelOf(classCode) {
   const m = classCode.match(/^(KG|NU1|NU2|P[1-5]|JSS[1-3]|SS[1-3])/);
@@ -98,8 +116,10 @@ function groupKey(classCode) {
   return level;
 }
 
-// Subjects for a class code, as a list of [code, name]
-export function subjectsForClass(classCode) {
-  const list = LEVEL_SUBJECTS[groupKey(classCode)] || [];
+// Pass the branch to use that branch's own list if it has one.
+export function subjectsForClass(classCode, branchId) {
+  const key = groupKey(classCode);
+  const own = branchId && BRANCH_SUBJECTS[branchId] ? BRANCH_SUBJECTS[branchId][key] : null;
+  const list = own || LEVEL_SUBJECTS[key] || [];
   return list.map(code => [code, SUBJECTS[code]]);
 }
