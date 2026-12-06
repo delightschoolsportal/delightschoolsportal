@@ -1,0 +1,10 @@
+{
+  "name": "Delight Schools Portal",
+  "short_name": "Delight Portal",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F8FAF8",
+  "theme_color": "#2F5233",
+  "icons": [{ "src": "logo-primary.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
