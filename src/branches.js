@@ -4,7 +4,7 @@ export const BRANCHES = {
   PRI_BAK:  { name: "Delight Academy Bakori Branch", section: "primary", label: "Bakori" },
   PRI_SAB:  { name: "Delight Academy Sabon Layi Branch", section: "primary", label: "Sabon Layi" },
   SEC_MAIN: { name: "Delight Secondary Main Branch", section: "secondary", label: "Main" },
-  SEC_NAS:  { name: "Delight Secondary Nasarawa Branch", section: "secondary", label: "Nasarawa" },
+  SEC_NAS:  { name: "Delight Secondary Annex", section: "secondary", label: "Nasarawa" },
   SEC_BAK:  { name: "Delight Secondary Bakori Branch", section: "secondary", label: "Bakori" }
 };
 
