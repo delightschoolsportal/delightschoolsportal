@@ -72,7 +72,7 @@ export const LEVEL_SUBJECTS = {
   P1: [...PRIMARY_COMMON, "drawing", "writing", "jolly_phonics"],
   P2: [...PRIMARY_COMMON, "drawing", "writing", "jolly_phonics"],
   P3: [...PRIMARY_COMMON, "drawing", "writing"],
-  P4: [...PRIMARY_COMMON, "drawing"],
+  P4: [...PRIMARY_COMMON, "drawing", "Writing"],
   P5: [...PRIMARY_COMMON, "drawing"],
 
   JSS1: ["digital_tech", "english", "hausa", "intermediate_science", "islamic", "phe", "livestock", "maths", "history", "social_citizenship"],
