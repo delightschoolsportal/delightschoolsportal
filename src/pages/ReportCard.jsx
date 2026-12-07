@@ -44,7 +44,7 @@ export default function ReportCard({ student, config, onClose, requireClearance 
 
   const approved = !!(summary && summary.approvedByHead === true);
   const cleared = !!(ledger && ledger.resultCleared === true);
-  const canPrint = approved && cleared;
+  const canPrint = approved && (!requireClearance || cleared);
 
   // Shrinks the card a little if needed so it always fits one A4 page, then prints
   function printIt() {
@@ -88,7 +88,7 @@ export default function ReportCard({ student, config, onClose, requireClearance 
       <div className="no-print">
         {!ready && <p>Loading…</p>}
         {ready && !approved && <p className="err">This result has not been approved yet, so it cannot be printed.</p>}
-        {ready && approved && !cleared && <p className="err">The school fees are not cleared, so this result is locked. The Cashier can release it.</p>}
+        {ready && approved && requireClearance && !cleared && <p className="err">The school fees are not cleared, so this result is locked. The Cashier can release it.</p>}
         {ready && canPrint && <p>Approved and cleared. Ready to print. If a line of web address shows at the bottom of the page, untick "Headers and footers" in the print window.</p>}
       </div>
 
