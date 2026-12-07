@@ -67,6 +67,13 @@ function HeadPage() {
         <Section title="Classes and pupils" subtitle="Class lists and printing">
           <ClassLists branchId={profile.branchId} />
         </Section>
+                <Section title="Add a teacher" subtitle="Create a login for a teacher at this branch">
+          <StaffManager
+            branchLock={profile.branchId}
+            roles={profile.role === "headteacher" ? ["primary_class_teacher"] : ["secondary_subject_teacher", "secondary_form_master"]}
+            actorRole={profile.role}
+          />
+        </Section>
         <Section title="Fee report by class" subtitle="Debtors, part paid and fully paid">
           <FeeReport branchId={profile.branchId} />
         </Section>
