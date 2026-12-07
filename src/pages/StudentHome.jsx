@@ -58,7 +58,7 @@ export default function StudentHome() {
     return (
       <>
         <Shell branchId={branchId} />
-        <main className="wrap"><ReportCard student={student} config={config} onClose={() => setShowCard(false)} /></main>
+        <main className="wrap"><ReportCard student={student} config={config} onClose={() => setShowCard(false)} requireClearance /></main>
       </>
     );
   }
