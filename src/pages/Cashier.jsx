@@ -321,8 +321,7 @@ export default function Cashier() {
                       <button type="button" className="ghost" style={ghost}
                         onClick={() => { setHistory(s); setSelected(null); setClearing(null); window.scrollTo(0, 0); }}>Receipts</button>
                     )}
-                    <button type="button" className="ghost" style={ghost}
-                      onClick={() => { setClearing(s); setSelected(null); setHistory(null); setMsg(""); window.scrollTo(0, 0); }}>Results</button>
+              
                     <button type="button" disabled={x.balance !== null && x.balance <= 0}
                       onClick={() => { setSelected(s); setHistory(null); setClearing(null); setMsg(""); window.scrollTo(0, 0); }}>Pay</button>
                   </div>
