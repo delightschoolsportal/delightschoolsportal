@@ -158,7 +158,8 @@ export default function Cashier() {
         if (lSnap.exists()) {
           ledger = lSnap.data();
         } else {
-          const items = schedSnap.exists() ? schedSnap.data().items : [{ name: "School fees", amount: billedDefault }];
+                   if (!schedSnap.exists()) throw new Error("no-fee");
+          const items = schedSnap.data().items;
           const billed = items.reduce((sum, i) => sum + i.amount, 0);
           ledger = {
             session: period.session, term: period.term, section, branchId, studentId: student.id,
@@ -201,8 +202,8 @@ export default function Cashier() {
       window.scrollTo(0, 0);
       await refreshLedger(student.id);
     } catch (err) {
-      if (err.message === "too-much") setMsg("That is more than the pupil owes. Please check the amount.");
-      else setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
+      if (err.message === "no-fee") setMsg("The school fee for this branch has not been set yet. Open 'School fee for this term', type the amount and save it first.");
+      else if (err.message === "too-much") setMsg("That is more than the pupil owes. Please check the amount.");      else setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
     }
     setBusy(false);
   }
