@@ -8,8 +8,16 @@ import { SUBJECTS, subjectsForClass, levelOf } from "../subjects";
 const NEEDS_CLASS = ["primary_class_teacher", "secondary_form_master"];
 const TEACHES_SUBJECTS = ["secondary_subject_teacher", "secondary_form_master"];
 
-export default function StaffManager() {
-  const [f, setF] = useState({ fullName: "", email: "", password: "", role: "admission_officer", branchId: "PRI_MAIN", classCode: "" });
+// The Director uses it with no options. A Headteacher or Principal gets branchLock (their branch),
+// roles (the roles they may add) and actorRole (their own role, for the activity log).
+export default function StaffManager({ branchLock, roles, actorRole = "director" }) {
+  const roleList = Object.keys(STAFF_ROLES).filter(r => !roles || roles.includes(r));
+  const [f, setF] = useState({
+    fullName: "", email: "", password: "",
+    role: roles ? roles[0] : "admission_officer",
+    branchId: branchLock || "PRI_MAIN",
+    classCode: ""
+  });
   const [assignments, setAssignments] = useState([]);
   const [pick, setPick] = useState({ subject: "", classes: [] });
   const [msg, setMsg] = useState("");
@@ -46,7 +54,6 @@ export default function StaffManager() {
     }));
   }
 
-  // Ticks or unticks every arm of one level
   function toggleLevel(items) {
     const codes = items.map(([c]) => c);
     const allTicked = codes.every(c => pick.classes.includes(c));
@@ -74,7 +81,6 @@ export default function StaffManager() {
     setAssignments(assignments.filter(a => a.subjectId !== subjectId));
   }
 
-  // The added subjects, each with the classes ticked for it
   const bySubject = {};
   assignments.forEach(a => {
     if (!bySubject[a.subjectId]) bySubject[a.subjectId] = [];
@@ -109,7 +115,7 @@ export default function StaffManager() {
         createdAt: serverTimestamp()
       });
       await addDoc(collection(db, "auditLogs"), {
-        actorUid: auth.currentUser.uid, actorRole: "director", branchId: f.branchId, section: section,
+        actorUid: auth.currentUser.uid, actorRole: actorRole, branchId: f.branchId, section: section,
         action: "staff_created", targetType: "user", targetId: cred.user.uid, reason: f.role, timestamp: serverTimestamp()
       });
       setMsg("Created " + f.fullName + " (" + ROLE_TITLES[f.role] + ").");
@@ -124,7 +130,7 @@ export default function StaffManager() {
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2>Create staff account</h2>
+      <h2>{branchLock ? "Add a teacher" : "Create staff account"}</h2>
       <div className="field"><label>Full name</label>
         <input required value={f.fullName} onChange={set("fullName")} /></div>
       <div className="field"><label>Email</label>
@@ -133,12 +139,18 @@ export default function StaffManager() {
         <input required minLength={6} value={f.password} onChange={set("password")} /></div>
       <div className="field"><label>Role</label>
         <select value={f.role} onChange={set("role")}>
-          {Object.keys(STAFF_ROLES).map(r => <option key={r} value={r}>{ROLE_TITLES[r]}</option>)}
+          {roleList.map(r => <option key={r} value={r}>{ROLE_TITLES[r]}</option>)}
         </select></div>
-      <div className="field"><label>Branch</label>
-        <select value={f.branchId} onChange={e => { setF({ ...f, branchId: e.target.value, classCode: "" }); setAssignments([]); setPick({ subject: "", classes: [] }); }}>
-          {Object.entries(BRANCHES).map(([id, b]) => <option key={id} value={id}>{b.name}</option>)}
-        </select></div>
+
+      {branchLock ? (
+        <div className="field"><label>Branch</label>
+          <input disabled value={BRANCHES[branchLock].name} /></div>
+      ) : (
+        <div className="field"><label>Branch</label>
+          <select value={f.branchId} onChange={e => { setF({ ...f, branchId: e.target.value, classCode: "" }); setAssignments([]); setPick({ subject: "", classes: [] }); }}>
+            {Object.entries(BRANCHES).map(([id, b]) => <option key={id} value={id}>{b.name}</option>)}
+          </select></div>
+      )}
 
       {needsClass && (
         <div className="field"><label>{f.role === "primary_class_teacher" ? "Class" : "Class they look after (Form Master)"}</label>
