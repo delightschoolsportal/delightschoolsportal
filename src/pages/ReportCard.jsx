@@ -7,7 +7,7 @@ import { ledgerId } from "../fees";
 import ReportCardView from "./ReportCardView";
 
 // student = the pupil (with id). config = { session, term }. onClose() closes the card.
-export default function ReportCard({ student, config, onClose }) {
+export default function ReportCard({ student, config, onClose, requireClearance = false }) {
   const { profile } = useAuth();
   const { branchId } = profile;
   const area = useRef(null);
