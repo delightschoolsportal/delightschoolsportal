@@ -1,5 +1,5 @@
 // Default fee for one term. The Cashier can change the amount for the branch.
-export const DEFAULT_FEE = { primary: 14000, secondary: 21000 };
+export const DEFAULT_FEE = { primary: 0, secondary: 0 };
 
 // Shows money like ₦14,000
 export function naira(n) {
