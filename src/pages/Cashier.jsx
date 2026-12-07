@@ -315,7 +315,7 @@ export default function Cashier() {
                   <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "8px 0", flexWrap: "wrap" }}>
                     <span style={{ flex: 1, minWidth: 220 }}>
                       <b>{s.admissionNo}</b> · {s.fullName}<br />
-                      <small>{x.label}{x.balance !== null ? " · Paid " + naira(x.paid) + " · Balance " + naira(x.balance) : ""} · Results: {l && l.resultCleared ? "Released" : "Locked"}</small>
+                      <small>{x.label}{x.balance !== null ? " · Paid " + naira(x.paid) + " · Balance " + naira(x.balance) : ""} </small>
                     </span>
                     {hasPayments && (
                       <button type="button" className="ghost" style={ghost}
