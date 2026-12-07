@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { doc, getDoc, getDocs, collection, query, where } from "firebase/firestore";
+import { getDocs, collection, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
-import { ledgerId } from "../fees";
 import ReportCardView from "./ReportCardView";
 
-// Prints every report card in the class that is approved AND has its fees cleared, one A4 page each.
+// Prints every approved report card in the class, one A4 page each. Fees do not matter here:
+// the Headteacher or Principal prints, and the school decides whether to hold the printed copies.
 export default function PrintReadyCards({ students, classCode, config }) {
   const { profile } = useAuth();
   const { branchId } = profile;
@@ -24,7 +24,6 @@ export default function PrintReadyCards({ students, classCode, config }) {
         where("branchId", "==", branchId), where("session", "==", config.session), where("term", "==", config.term), where("classId", "==", classId)));
       const smSnap = await getDocs(query(collection(db, "studentTermSummaries"),
         where("branchId", "==", branchId), where("session", "==", config.session), where("term", "==", config.term), where("classId", "==", classId)));
-      const ledgers = await Promise.all(students.map(s => getDoc(doc(db, "feeLedgers", ledgerId(config.session, config.term, s.id)))));
 
       const scoreMap = {};
       scSnap.docs.forEach(d => {
@@ -37,19 +36,17 @@ export default function PrintReadyCards({ students, classCode, config }) {
 
       const ready = [];
       const skipped = [];
-      students.forEach((s, i) => {
+      students.forEach(s => {
         const summary = sumMap[s.id] || null;
-        const approved = !!(summary && summary.approvedByHead === true);
-        const cleared = ledgers[i].exists() && ledgers[i].data().resultCleared === true;
-        if (approved && cleared) ready.push({ student: s, scores: scoreMap[s.id] || {}, summary });
-        else skipped.push(s.fullName + (approved ? " (fees not cleared)" : " (not approved)"));
+        if (summary && summary.approvedByHead === true) ready.push({ student: s, scores: scoreMap[s.id] || {}, summary });
+        else skipped.push(s.fullName + " (not approved)");
       });
 
       if (ready.length === 0) {
-        setMsg("No report card is ready. Each needs approval and cleared fees." + (skipped.length ? " Not ready: " + skipped.join(", ") + "." : ""));
+        setMsg("No report card is ready. Approve the results first." + (skipped.length ? " Not approved: " + skipped.join(", ") + "." : ""));
       } else {
         let text = "Print " + ready.length + " report card(s), one page each?";
-        if (skipped.length > 0) text += "\n\nNot ready, so skipped:\n" + skipped.join("\n");
+        if (skipped.length > 0) text += "\n\nNot approved yet, so skipped:\n" + skipped.join("\n");
         if (window.confirm(text)) setCards(ready);
       }
     } catch (err) {
@@ -103,7 +100,7 @@ export default function PrintReadyCards({ students, classCode, config }) {
         }
       `}</style>
       {printArea}
-      <button type="button" disabled={busy} onClick={prepare}>{busy ? "Preparing…" : "Print all ready report cards"}</button>
+      <button type="button" disabled={busy} onClick={prepare}>{busy ? "Preparing…" : "Print all approved report cards"}</button>
       {msg && <p role="status" className="err">{msg}</p>}
     </div>
   );
