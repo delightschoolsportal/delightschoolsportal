@@ -26,6 +26,7 @@ export const SUBJECTS = {
   basic_tech: "Basic Technology",
   business: "Business Studies",
   literature: "Literature In English",
+  marketing: "Marketing",
 
 
 
@@ -83,13 +84,13 @@ export const LEVEL_SUBJECTS = {
   JSS3: ["computer", "english", "hausa", "intermediate_science", "islamic", "agric", "maths", "history", "civic", "basic_tech", "business"],
 
   // SS 1: everyone takes everything, plus Commerce
-  SS1: [...SS_EVERYONE, ...SS_SCIENCES, "government", "islamic", "hausa", "economics", "citizenship_heritage", "commerce", "literature"],
+  SS1: [...SS_EVERYONE, ...SS_SCIENCES, "government", "islamic", "hausa", "economics", "citizenship_heritage", "commerce", "literature", "marketing"],
 
-  SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES, "citizenship_heritage"],
-  SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "financial_accounting", "citizenship_heritage", "literature"],
+  SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES, "citizenship_heritage", "marketing"],
+  SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "financial_accounting", "citizenship_heritage", "literature", "marketing"],
 
-  SS3SCI: [...SS_EVERYONE, ...SS_SCIENCES, "civic"],
-  SS3HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "economics", "civic", "literature"]
+  SS3SCI: [...SS_EVERYONE, ...SS_SCIENCES, "civic", "marketing"],
+  SS3HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "economics", "civic", "literature", "marketing"]
 };
 
 // Subject lists that are different at one branch. A class listed here replaces the standard list for that branch only.
