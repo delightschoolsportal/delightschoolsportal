@@ -51,7 +51,7 @@ export const GRADES = [
 // Arms for each group of classes. Add or remove arms here. Format: [code, name]
 export const ARMS = {
   primary: [["A","A"],["B","B"],["C","C"]],
-  jss: [["A","A"],["B","B"],["C","C"]],
+  jss: [["A","A"],["B","B"],["C","C"],["D","D"]],
   ss1: [["",""]],
   ss: [["HUM","Humanities"],["SCI","Sciences"]]
 };
