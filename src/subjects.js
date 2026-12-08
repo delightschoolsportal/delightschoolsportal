@@ -24,6 +24,8 @@ export const SUBJECTS = {
   financial_accounting: "Financial Accounting",
   commerce: "Commerce",
   basic_tech: "Basic Technology",
+  business: "Business Studies",
+
 
 
   // Primary, Nursery and KG
@@ -77,7 +79,7 @@ export const LEVEL_SUBJECTS = {
 
   JSS1: ["digital_tech", "english", "hausa", "intermediate_science", "islamic", "phe", "livestock", "maths", "history", "social_citizenship"],
   JSS2: ["digital_tech", "english", "hausa", "intermediate_science", "islamic", "phe", "livestock", "maths", "history", "social_citizenship"],
-  JSS3: ["computer", "english", "hausa", "intermediate_science", "islamic", "agric", "maths", "history", "civic", "basic_tech"],
+  JSS3: ["computer", "english", "hausa", "intermediate_science", "islamic", "agric", "maths", "history", "civic", "basic_tech", "business"],
 
   // SS 1: everyone takes everything, plus Commerce
   SS1: [...SS_EVERYONE, ...SS_SCIENCES, "government", "islamic", "hausa", "economics", "citizenship_heritage", "commerce"],
