@@ -57,7 +57,7 @@ export const SUBJECTS = {
 };
 
 // SS subjects taken by everyone in SS 2 and SS 3
-const SS_EVERYONE = ["english", "maths", "citizenship_heritage", "geography", "livestock", "digital_tech"];
+const SS_EVERYONE = ["english", "maths", "geography", "livestock", "digital_tech"];
 const SS_SCIENCES = ["chemistry", "physics", "biology"];
 
 // Primary 1 to 5 share these
@@ -80,13 +80,13 @@ export const LEVEL_SUBJECTS = {
   JSS3: ["computer", "english", "hausa", "intermediate_science", "islamic", "agric", "maths", "history", "civic", "basic_tech"],
 
   // SS 1: everyone takes everything, plus Commerce
-  SS1: [...SS_EVERYONE, ...SS_SCIENCES, "government", "islamic", "hausa", "economics", "commerce"],
+  SS1: [...SS_EVERYONE, ...SS_SCIENCES, "government", "islamic", "hausa", "economics", "citizenship_heritage", "commerce"],
 
-  SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES],
-  SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "financial_accounting"],
+  SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES, "citizenship_heritage"],
+  SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "financial_accounting", "citizenship_heritage"],
 
-  SS3SCI: [...SS_EVERYONE, ...SS_SCIENCES],
-  SS3HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "economics"]
+  SS3SCI: [...SS_EVERYONE, ...SS_SCIENCES, "civic"],
+  SS3HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "economics", "civic"]
 };
 
 // Subject lists that are different at one branch. A class listed here replaces the standard list for that branch only.
