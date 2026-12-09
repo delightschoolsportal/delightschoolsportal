@@ -4,14 +4,15 @@ import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { periodKey } from "../fees";
 import { AFFECTIVE, PSYCHOMOTOR, RATINGS } from "../traits";
-import { getDoc } from "firebase/firestore";
+
+const GOOD_VALUE = RATINGS.find(([, label]) => label === "Good")?.[0] ?? 3;
 
 function RatingSelect({ label, value, onChange }) {
   return (
     <div className="field">
       <label>{label}</label>
       <select value={value === undefined ? "" : value} onChange={e => onChange(e.target.value === "" ? undefined : Number(e.target.value))}>
-        <option value="">Choose</option>
+        <option value="">Choose (defaults to Good)</option>
         {RATINGS.map(([n, name]) => <option key={n} value={n}>{n} · {name}</option>)}
       </select>
     </div>
