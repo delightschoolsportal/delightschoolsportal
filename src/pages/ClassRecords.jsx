@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, getDocs, setDoc, collection, query, where, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, collection, query, where, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { periodKey } from "../fees";
@@ -126,7 +126,10 @@ export default function ClassRecords({ classId }) {
         <form className="card" onSubmit={save}>
           <h2>{selected.fullName}</h2>
           <p>{selected.admissionNo}{config ? " · " + config.session + " " + config.term : ""}</p>
-
+    <div className="field"><label>Days present</label>
+        <input inputMode="numeric" value={f.daysPresent} onChange={e => setF({ ...f, daysPresent: e.target.value.replace(/[^0-9]/g, "") })} /></div>
+      <div className="field"><label>Number of days the school opened</label>
+        <input inputMode="numeric" value={f.daysOpen} onChange={e => setF({ ...f, daysOpen: e.target.value.replace(/[^0-9]/g, "") })} /></div>
           <div className="field"><label>Set all ratings to (optional)</label>
           <select value="" onChange={e => setAll(e.target.value)}>
             <option value="">Optional: fill all ratings, otherwise defaults to Good</option>
