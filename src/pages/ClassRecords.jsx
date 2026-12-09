@@ -91,18 +91,25 @@ export default function ClassRecords({ classId }) {
     const open = Number(f.daysOpen);
     if (!Number.isInteger(present) || !Number.isInteger(open) || present < 0 || open <= 0) return setMsg("Please type the days present and the days the school opened.");
     if (present > open) return setMsg("Days present cannot be more than the days the school opened.");
-    for (const [k, name] of [...AFFECTIVE, ...PSYCHOMOTOR]) {
-      const v = f.affective[k] !== undefined ? f.affective[k] : f.psychomotor[k];
-      if (v === undefined) return setMsg("Please choose a rating for " + name + ".");
-    }
-    setBusy(true);
-    try {
-      await setDoc(doc(db, "studentTermSummaries", periodKey(config.session, config.term) + "_" + selected.id), {
-        session: config.session, term: config.term, section, branchId, classId, studentId: selected.id,
-        daysPresent: present, daysOpen: open,
-        affective: f.affective, psychomotor: f.psychomotor,
-        formTeacherRemark: f.remark.trim(), remarkByUid: uid, updatedAt: serverTimestamp()
-      }, { merge: true });
+
+  const affective = {};
+  const psychomotor = {};
+  AFFECTIVE.forEach(([k]) => {
+    affective[k] = f.affective[k] !== undefined ? f.affective[k] : GOOD_VALUE;
+  });
+  PSYCHOMOTOR.forEach(([k]) => {
+    psychomotor[k] = f.psychomotor[k] !== undefined ? f.psychomotor[k] : GOOD_VALUE;
+  });
+
+  setBusy(true);
+  try {
+    await setDoc(doc(db, "studentTermSummaries", periodKey(config.session, config.term) + "_" + selected.id), {
+      session: config.session, term: config.term, section, branchId, classId, studentId: selected.id,
+      daysPresent: present, daysOpen: open,
+      affective, psychomotor,
+      formTeacherRemark: f.remark.trim(), remarkByUid: uid, updatedAt: serverTimestamp()
+    }, { merge: true });
+    
       setMsg("Saved for " + selected.fullName + ".");
       setSelected(null);
       setF(null);
@@ -120,23 +127,19 @@ export default function ClassRecords({ classId }) {
           <h2>{selected.fullName}</h2>
           <p>{selected.admissionNo}{config ? " · " + config.session + " " + config.term : ""}</p>
 
-          <div className="field"><label>Days present</label>
-            <input inputMode="numeric" value={f.daysPresent} onChange={e => setF({ ...f, daysPresent: e.target.value.replace(/[^0-9]/g, "") })} /></div>
-          <div className="field"><label>Number of days the school opened</label>
-            <input inputMode="numeric" value={f.daysOpen} onChange={e => setF({ ...f, daysOpen: e.target.value.replace(/[^0-9]/g, "") })} /></div>
+          <div className="field"><label>Set all ratings to (optional)</label>
+          <select value="" onChange={e => setAll(e.target.value)}>
+            <option value="">Optional: fill all ratings, otherwise defaults to Good</option>
+            {RATINGS.map(([n, name]) => <option key={n} value={n}>{n} · {name}</option>)}
+          </select></div>
 
-          <div className="field"><label>Set all ratings to</label>
-            <select value="" onChange={e => setAll(e.target.value)}>
-              <option value="">Choose to fill everything, then change what differs</option>
-              {RATINGS.map(([n, name]) => <option key={n} value={n}>{n} · {name}</option>)}
-            </select></div>
+        <h3>Character (optional · defaults to Good)</h3>
+        {AFFECTIVE.map(([k, name]) => (
+          <RatingSelect key={k} label={name} value={f.affective[k]} onChange={v => setF({ ...f, affective: { ...f.affective, [k]: v } })} />
+        ))}
 
-          <h3>Character</h3>
-          {AFFECTIVE.map(([k, name]) => (
-            <RatingSelect key={k} label={name} value={f.affective[k]} onChange={v => setF({ ...f, affective: { ...f.affective, [k]: v } })} />
-          ))}
+        <h3>Skills (optional · defaults to Good)</h3>
 
-          <h3>Skills</h3>
           {PSYCHOMOTOR.map(([k, name]) => (
             <RatingSelect key={k} label={name} value={f.psychomotor[k]} onChange={v => setF({ ...f, psychomotor: { ...f.psychomotor, [k]: v } })} />
           ))}
