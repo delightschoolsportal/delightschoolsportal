@@ -90,7 +90,14 @@ export default function PrintReadyCards({ students, classCode, config }) {
   return (
     <div style={{ margin: "8px 0" }}>
       <style>{`
-        #cards-print-area { position: absolute; left: -10000px; top: 0; width: 794px; }
+        #cards-print-area {
+          position: absolute;
+          left: -10000px;
+          top: 0;
+          width: 794px;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         @page { size: A4; margin: 0; }
         @media print {
           #root { display: none !important; }
