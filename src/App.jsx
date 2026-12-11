@@ -6,7 +6,8 @@ import * as D from "./pages/Dashboards";
 
 const ROUTES = [
   ["/director", ["director"], D.Director], ["/headteacher", ["headteacher"], D.Headteacher],
-  ["/principal", ["principal"], D.Principal], ["/admissions", ["admission_officer"], D.Admissions],
+  ["/principal", ["principal"], D.Principal], ["/exam-officer", ["exam_officer"], D.ExamOfficer],
+  ["/admissions", ["admission_officer"], D.Admissions],
   ["/cashier", ["cashier"], D.Cashier], ["/class-teacher", ["primary_class_teacher"], D.ClassTeacher],
   ["/subject-teacher", ["secondary_subject_teacher"], D.SubjectTeacher],
   ["/form-master", ["secondary_form_master"], D.FormMaster], ["/student", ["student","parent"], D.Student]
