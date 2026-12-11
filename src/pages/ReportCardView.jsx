@@ -6,6 +6,23 @@ import { AFFECTIVE, PSYCHOMOTOR, RATINGS } from "../traits";
 import { componentsFor, gradeOf } from "../grading";
 import { classRemark, headRemarkFor } from "../remarks";
 
+const SHEET_THEMES = {
+  primary: {
+    accent: "#4b5320",
+    accentDark: "#383f17",
+    tint: "#eef2e6",
+    border: "#8a9668",
+    placeholderBg: "#eef2e6"
+  },
+  secondary: {
+    accent: "#0f1e36",
+    accentDark: "#081120",
+    tint: "#e8edf5",
+    border: "#4a6082",
+    placeholderBg: "#e8edf5"
+  }
+};
+
 function thumb(url) {
   return url.replace("/upload/", "/upload/f_auto,q_auto,w_200,h_200,c_fill,g_face/");
 }
@@ -22,6 +39,7 @@ export default function ReportCardView({ student, config, scores, summary }) {
   const [logoOk, setLogoOk] = useState(true);
   const section = BRANCHES[student.branchId].section;
   const isPrimary = section === "primary";
+  const palette = SHEET_THEMES[isPrimary ? "primary" : "secondary"];
   const school = isPrimary ? "Delight Academy" : "Delight Secondary";
   const logo = "./" + (isPrimary ? "logo-primary.png" : "logo-secondary.png");
   const classCode = student.classId.replace(student.branchId + "_", "");
@@ -35,24 +53,60 @@ export default function ReportCardView({ student, config, scores, summary }) {
   const average = withScores.length ? Math.round((grandTotal / withScores.length) * 10) / 10 : 0;
   const attendanceRate = summary && summary.daysOpen ? summary.daysPresent / summary.daysOpen : 1;
 
-  const cell = { border: "1px solid #888", padding: "2px 4px", fontSize: 11.5, textAlign: "center" };
+  const cell = {
+    border: `1px solid ${palette.border}`,
+    padding: "3px 5px",
+    fontSize: 11.5,
+    textAlign: "center"
+  };
   const left = { ...cell, textAlign: "left" };
-  const head = { ...cell, background: "#eee", fontWeight: 700 };
+  const head = {
+    ...cell,
+    background: palette.tint,
+    color: palette.accentDark,
+    fontWeight: 700
+  };
+  const totalRow = {
+    background: palette.tint,
+    color: palette.accentDark,
+    fontWeight: 700
+  };
 
   return (
-    <div style={{ width: 794, background: "#fff", color: "#111", padding: 26, border: "1px solid var(--line)", boxSizing: "border-box" }}>
+    <div
+      style={{
+        width: 794,
+        background: "#fff",
+        color: "#111",
+        padding: 26,
+        border: `2px solid ${palette.accent}`,
+        borderRadius: 6,
+        boxSizing: "border-box",
+        WebkitPrintColorAdjust: "exact",
+        printColorAdjust: "exact"
+      }}
+    >
       <div style={{ textAlign: "center" }}>
-        {logoOk && <img src={logo} alt="" onError={() => setLogoOk(false)} style={{ height: 56, objectFit: "contain" }} />}
-        <div style={{ fontSize: 20, fontWeight: 700 }}>{school}</div>
+        {logoOk && (
+          <img
+            src={logo}
+            alt=""
+            onError={() => setLogoOk(false)}
+            style={{ height: 56, objectFit: "contain" }}
+          />
+        )}
+        <div style={{ fontSize: 20, fontWeight: 700, color: palette.accentDark }}>{school}</div>
         <div style={{ fontSize: 11 }}>Centre for Academic Excellence</div>
         <div style={{ margin: "4px 0" }}><BranchBadge branchId={student.branchId} /></div>
-        <div style={{ fontSize: 14, fontWeight: 700 }}>TERMINAL REPORT CARD · {config.session} · {config.term}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: palette.accent }}>
+          TERMINAL REPORT CARD · {config.session} · {config.term}
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: 12, alignItems: "center", margin: "8px 0" }}>
         {student.passportUrl
-          ? <img src={thumb(student.passportUrl)} alt="" crossOrigin="anonymous" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 4 }} />
-          : <div style={{ width: 72, height: 72, background: "#eee", borderRadius: 4 }} />}
+          ? <img src={thumb(student.passportUrl)} alt="" crossOrigin="anonymous" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 4, border: `1px solid ${palette.border}` }} />
+          : <div style={{ width: 72, height: 72, background: palette.placeholderBg, border: `1px solid ${palette.border}`, borderRadius: 4 }} />}
         <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.5 }}>
           <div><b>Name:</b> {student.fullName}</div>
           <div><b>Admission number:</b> {student.admissionNo} · <b>Class:</b> {className} · <b>Gender:</b> {student.gender}</div>
@@ -86,10 +140,10 @@ export default function ReportCardView({ student, config, scores, summary }) {
               </tr>
             );
           })}
-          <tr>
-            <td style={{ ...left, fontWeight: 700 }} colSpan={parts.length + 1}>Total score ({withScores.length} subjects)</td>
-            <td style={{ ...cell, fontWeight: 700 }}>{grandTotal}</td>
-            <td style={{ ...cell, fontWeight: 700 }} colSpan={2}>Average: {average}</td>
+          <tr style={totalRow}>
+            <td style={{ ...left, ...totalRow }} colSpan={parts.length + 1}>Total score ({withScores.length} subjects)</td>
+            <td style={{ ...cell, ...totalRow }}>{grandTotal}</td>
+            <td style={{ ...cell, ...totalRow }} colSpan={2}>Average: {average}</td>
           </tr>
         </tbody>
       </table>
@@ -121,11 +175,11 @@ export default function ReportCardView({ student, config, scores, summary }) {
       </div>
 
       <div style={{ marginTop: 8, fontSize: 12.5 }}>
-        <div style={{ borderTop: "1px solid #888", padding: "4px 0" }}>
+        <div style={{ borderTop: `1px solid ${palette.border}`, padding: "4px 0" }}>
           <b>{isPrimary ? "Class teacher's remark:" : "Form master's remark:"}</b>{" "}
           {summary && summary.formTeacherRemark ? summary.formTeacherRemark : (withScores.length ? classRemark(average, attendanceRate) : "-")}
         </div>
-        <div style={{ borderTop: "1px solid #888", padding: "4px 0" }}>
+        <div style={{ borderTop: `1px solid ${palette.border}`, padding: "4px 0" }}>
           <b>{isPrimary ? "Headteacher's remark:" : "Principal's remark:"}</b>{" "}
           {summary && summary.headRemark ? summary.headRemark : (withScores.length ? headRemarkFor(average, attendanceRate) : "-")}
         </div>
