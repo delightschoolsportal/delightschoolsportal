@@ -18,6 +18,57 @@ import FeeReport from "./FeeReport";
 import DirectorOverview from "./DirectorOverview";
 import HeadReview from "./HeadReview";
 
+// Lets Headteacher, Principal, or Exam Officer enter/edit scores for any class and subject in their branch
+function HeadScoreCover({ branchId, section }) {
+  const classes = classOptions(section);
+  const [classCode, setClassCode] = useState(classes[0] ? classes[0][0] : "");
+  const [subjectId, setSubjectId] = useState("");
+  const [openAssignment, setOpenAssignment] = useState(null);
+
+  const subjects = classCode ? subjectsForClass(classCode, branchId) : [];
+  const activeSubjectId = subjects.some(([code]) => code === subjectId)
+    ? subjectId
+    : (subjects[0] ? subjects[0][0] : "");
+
+  if (openAssignment) {
+    return <ScoreEntry assignment={openAssignment} onClose={() => setOpenAssignment(null)} />;
+  }
+
+  return (
+    <div className="card">
+      <h2>Emergency / cover score entry</h2>
+      <p>Use this when a class or subject teacher cannot upload scores due to illness or another issue.</p>
+      <div className="field">
+        <label>Class</label>
+        <select
+          value={classCode}
+          onChange={e => {
+            const nextCode = e.target.value;
+            setClassCode(nextCode);
+            const nextSubs = subjectsForClass(nextCode, branchId);
+            setSubjectId(nextSubs[0] ? nextSubs[0][0] : "");
+          }}
+        >
+          {classes.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
+      </div>
+      <div className="field">
+        <label>Subject</label>
+        <select value={activeSubjectId} onChange={e => setSubjectId(e.target.value)}>
+          {subjects.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
+      </div>
+      <button
+        type="button"
+        disabled={!classCode || !activeSubjectId}
+        onClick={() => setOpenAssignment({ classId: branchId + "_" + classCode, subjectId: activeSubjectId })}
+      >
+        Open score sheet
+      </button>
+    </div>
+  );
+}
+
 // Shows uploaded and not-uploaded subject scores by class for the current session/term
 function ScoreUploadStatus({ branchId, section }) {
   const [config, setConfig] = useState(null);
@@ -172,6 +223,9 @@ function HeadPage() {
       <main className="wrap">
         <Section title="Results review and approval" subtitle="Remarks, approval and class positions">
           <HeadReview />
+        </Section>
+        <Section title="Emergency / cover score entry" subtitle="Enter or update scores when a teacher is unavailable">
+          <HeadScoreCover branchId={profile.branchId} section={profile.section} />
         </Section>
         {isExamOfficer && (
           <Section title="Score upload status" subtitle="Uploaded and missing subject scores by class">
