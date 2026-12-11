@@ -170,11 +170,11 @@ function HeadPage() {
     <>
       <Shell branchId={profile.branchId} />
       <main className="wrap">
-        <Section title="Results review and approval" subtitle="Remarks, approval and class positions" defaultOpen>
+        <Section title="Results review and approval" subtitle="Remarks, approval and class positions">
           <HeadReview />
         </Section>
         {isExamOfficer && (
-          <Section title="Score upload status" subtitle="Uploaded and missing subject scores by class" defaultOpen>
+          <Section title="Score upload status" subtitle="Uploaded and missing subject scores by class">
             <ScoreUploadStatus branchId={profile.branchId} section={profile.section} />
           </Section>
         )}
@@ -272,14 +272,13 @@ export function FormMaster() {
           {formClassIds.length === 0 && <p>No class has been assigned to you yet. Please ask the Director.</p>}
         </div>
         {(profile.subjectAssignments || []).length > 0 && <MyClasses />}
-        {formClassIds.map((cid, idx) => {
+        {formClassIds.map(cid => {
           const label = classNames[cid.replace(profile.branchId + "_", "")] || cid;
           return (
             <Section
               key={cid}
               title={`Attendance, ratings and remarks · ${label}`}
               subtitle={`For each student in ${label}`}
-              defaultOpen={idx === 0}
             >
               <ClassRecords classId={cid} />
             </Section>
@@ -311,7 +310,7 @@ export function Director() {
         </select>
       </Shell>
       <main className="wrap">
-        <Section title="Overview" subtitle="Money by branch and recent activity" defaultOpen>
+        <Section title="Overview" subtitle="Money by branch and recent activity">
           <DirectorOverview />
         </Section>
         <Section title="Fee report by class" subtitle="Debtors, part paid and fully paid, with printing">
