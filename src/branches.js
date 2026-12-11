@@ -10,6 +10,7 @@ export const BRANCHES = {
 
 export const ROLE_ROUTES = {
   director: "/director", headteacher: "/headteacher", principal: "/principal",
+  exam_officer: "/exam-officer",
   admission_officer: "/admissions", cashier: "/cashier",
   primary_class_teacher: "/class-teacher", secondary_subject_teacher: "/subject-teacher",
   secondary_form_master: "/form-master", student: "/student", parent: "/student"
@@ -17,6 +18,7 @@ export const ROLE_ROUTES = {
 
 export const ROLE_TITLES = {
   director: "Director", headteacher: "Headteacher", principal: "Principal",
+  exam_officer: "Exam Officer",
   admission_officer: "Admission Officer", cashier: "Cashier",
   primary_class_teacher: "Class Teacher", secondary_subject_teacher: "Subject Teacher",
   secondary_form_master: "Form Master", student: "Student", parent: "Parent"
@@ -74,7 +76,8 @@ export function classOptions(section) {
 
 // Staff roles the Director can create, and where each can work
 export const STAFF_ROLES = {
-  headteacher: "primary", principal: "secondary", admission_officer: "both", cashier: "both",
+  headteacher: "primary", principal: "secondary", exam_officer: "secondary",
+  admission_officer: "both", cashier: "both",
   primary_class_teacher: "primary", secondary_subject_teacher: "secondary", secondary_form_master: "secondary"
 };
 
