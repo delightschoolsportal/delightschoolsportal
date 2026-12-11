@@ -13,7 +13,7 @@ export default function HeadReview() {
   const { profile } = useAuth();
   const { branchId, section, uid, role } = profile;
   const classes = classOptions(section);
-  const word = section === "primary" ? "Headteacher" : "Principal";
+  const word = role === "exam_officer" ? "Exam Officer" : section === "primary" ? "Headteacher" : "Principal";
 
   const [classCode, setClassCode] = useState(classes[0][0]);
   const [config, setConfig] = useState(null);
