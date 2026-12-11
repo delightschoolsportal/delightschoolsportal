@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { Shell } from "../components";
 import { BRANCHES, classOptions } from "../branches";
@@ -15,6 +17,115 @@ import ClassLists from "./ClassLists";
 import FeeReport from "./FeeReport";
 import DirectorOverview from "./DirectorOverview";
 import HeadReview from "./HeadReview";
+
+// Shows uploaded and not-uploaded subject scores by class for the current session/term
+function ScoreUploadStatus({ branchId, section }) {
+  const [config, setConfig] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setMsg("");
+      try {
+        const cfgSnap = await getDoc(doc(db, "academicConfig", "active"));
+        if (!cfgSnap.exists()) {
+          if (!cancelled) {
+            setMsg("The Director has not set the current session and term yet.");
+            setLoading(false);
+          }
+          return;
+        }
+        const cfg = cfgSnap.data();
+
+        const [studentsSnap, scoresSnap] = await Promise.all([
+          getDocs(query(collection(db, "students"), where("branchId", "==", branchId))),
+          getDocs(query(
+            collection(db, "scores"),
+            where("branchId", "==", branchId),
+            where("session", "==", cfg.session),
+            where("term", "==", cfg.term)
+          ))
+        ]);
+
+        const activeStudents = studentsSnap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter(s => s.status === "active");
+
+        const studentCountByClass = {};
+        activeStudents.forEach(s => {
+          studentCountByClass[s.classId] = (studentCountByClass[s.classId] || 0) + 1;
+        });
+
+        const scoreCountByClassSubject = {};
+        scoresSnap.docs.forEach(d => {
+          const data = d.data();
+          const key = data.classId + "__" + data.subjectId;
+          scoreCountByClassSubject[key] = (scoreCountByClassSubject[key] || 0) + 1;
+        });
+
+        const built = classOptions(section).map(([code, name]) => {
+          const classId = branchId + "_" + code;
+          const totalStudents = studentCountByClass[classId] || 0;
+          const classSubjects = subjectsForClass(code, branchId);
+          const uploaded = [];
+          const notUploaded = [];
+
+          classSubjects.forEach(([subCode, subName]) => {
+            const count = scoreCountByClassSubject[classId + "__" + subCode] || 0;
+            const label = SUBJECTS[subCode] || subName;
+            if (count > 0) {
+              uploaded.push(`${label} (${count}${totalStudents ? "/" + totalStudents : ""})`);
+            } else {
+              notUploaded.push(label);
+            }
+          });
+
+          return { classId, name, totalStudents, uploaded, notUploaded };
+        });
+
+        if (!cancelled) {
+          setConfig(cfg);
+          setRows(built);
+          setLoading(false);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setMsg("Could not load score upload status (" + (err.code || err.message) + ").");
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [branchId, section]);
+
+  if (loading) return <div className="card"><p>Loading score upload status…</p></div>;
+  if (msg) return <div className="card"><p role="alert" className="err">{msg}</p></div>;
+
+  return (
+    <div className="card">
+      {config && <p><b>Session:</b> {config.session} · <b>Term:</b> {config.term}</p>}
+      {rows.map(r => (
+        <div key={r.classId} style={{ borderTop: "1px solid var(--line)", padding: "10px 0" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+            <b>{r.name}</b>
+            <small>{r.totalStudents} active {r.totalStudents === 1 ? "student" : "students"} · {r.uploaded.length} of {r.uploaded.length + r.notUploaded.length} subjects uploaded</small>
+          </div>
+          <p style={{ margin: "6px 0 2px", fontSize: ".92rem" }}>
+            <b>Uploaded:</b> {r.uploaded.length ? r.uploaded.join(", ") : "None yet"}
+          </p>
+          <p style={{ margin: "2px 0", fontSize: ".92rem", color: r.notUploaded.length ? "var(--err, #b42318)" : "inherit" }}>
+            <b>Not uploaded:</b> {r.notUploaded.length ? r.notUploaded.join(", ") : "All subjects uploaded"}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // A secondary teacher's own subjects and classes. Pressing one opens its score sheet.
 function MyClasses() {
@@ -51,9 +162,10 @@ function MyClasses() {
   );
 }
 
-// Headteacher (Primary) and Principal (Secondary)
+// Headteacher (Primary), Principal (Secondary), and Exam Officer (Secondary)
 function HeadPage() {
   const { profile } = useAuth();
+  const isExamOfficer = profile.role === "exam_officer";
   return (
     <>
       <Shell branchId={profile.branchId} />
@@ -61,28 +173,36 @@ function HeadPage() {
         <Section title="Results review and approval" subtitle="Remarks, approval and class positions" defaultOpen>
           <HeadReview />
         </Section>
+        {isExamOfficer && (
+          <Section title="Score upload status" subtitle="Uploaded and missing subject scores by class" defaultOpen>
+            <ScoreUploadStatus branchId={profile.branchId} section={profile.section} />
+          </Section>
+        )}
         <Section title="Score entry lock" subtitle="Lock or unlock score entry for this branch">
           <ScoreLock />
         </Section>
         <Section title="Classes and pupils" subtitle="Class lists and printing">
           <ClassLists branchId={profile.branchId} />
         </Section>
-                <Section title="Add a teacher" subtitle="Create a login for a teacher at this branch">
+        <Section title="Add a teacher" subtitle="Create a login for a teacher at this branch">
           <StaffManager
             branchLock={profile.branchId}
             roles={profile.role === "headteacher" ? ["primary_class_teacher"] : ["secondary_subject_teacher", "secondary_form_master"]}
             actorRole={profile.role}
           />
         </Section>
-        <Section title="Fee report by class" subtitle="Debtors, part paid and fully paid">
-          <FeeReport branchId={profile.branchId} />
-        </Section>
+        {!isExamOfficer && (
+          <Section title="Fee report by class" subtitle="Debtors, part paid and fully paid">
+            <FeeReport branchId={profile.branchId} />
+          </Section>
+        )}
       </main>
     </>
   );
 }
 export const Headteacher = HeadPage;
 export const Principal = HeadPage;
+export const ExamOfficer = HeadPage;
 
 // Primary class teacher: all the subjects for their own class, then attendance, ratings and remarks
 export function ClassTeacher() {
@@ -132,25 +252,39 @@ export function SubjectTeacher() {
   );
 }
 
-// Secondary form master: attendance, ratings and remarks for their class, plus any subjects they teach
+// Secondary form master: attendance, ratings and remarks for their classes, plus any subjects they teach
 export function FormMaster() {
   const { profile } = useAuth();
   const classNames = Object.fromEntries(classOptions(profile.section));
-  const myClass = profile.formClassId ? classNames[profile.formClassId.replace(profile.branchId + "_", "")] : null;
+  const formClassIds = Array.isArray(profile.formClassIds) && profile.formClassIds.length
+    ? profile.formClassIds
+    : (profile.formClassId ? [profile.formClassId] : []);
+  const myClassLabels = formClassIds
+    .map(cid => classNames[cid.replace(profile.branchId + "_", "")] || cid)
+    .join(", ");
+
   return (
     <>
       <Shell branchId={profile.branchId} />
       <main className="wrap">
         <div className="card">
-          <h2>Form master{myClass ? " · " + myClass : ""}</h2>
-          {!profile.formClassId && <p>No class has been assigned to you yet. Please ask the Director.</p>}
+          <h2>Form master{myClassLabels ? " · " + myClassLabels : ""}</h2>
+          {formClassIds.length === 0 && <p>No class has been assigned to you yet. Please ask the Director.</p>}
         </div>
         {(profile.subjectAssignments || []).length > 0 && <MyClasses />}
-        {profile.formClassId && (
-          <Section title="Attendance, ratings and remarks" subtitle="For each student in your class" defaultOpen>
-            <ClassRecords classId={profile.formClassId} />
-          </Section>
-        )}
+        {formClassIds.map((cid, idx) => {
+          const label = classNames[cid.replace(profile.branchId + "_", "")] || cid;
+          return (
+            <Section
+              key={cid}
+              title={`Attendance, ratings and remarks · ${label}`}
+              subtitle={`For each student in ${label}`}
+              defaultOpen={idx === 0}
+            >
+              <ClassRecords classId={cid} />
+            </Section>
+          );
+        })}
       </main>
     </>
   );
