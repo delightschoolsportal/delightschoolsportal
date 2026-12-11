@@ -15,6 +15,10 @@ export default function StaffEditor({ user, onClose }) {
     branchId: user.branchId,
     classCode: user.formClassId ? user.formClassId.replace(user.branchId + "_", "") : ""
   });
+  const initialFormCodes = Array.isArray(user.formClassIds) && user.formClassIds.length
+    ? user.formClassIds.map(id => id.replace(user.branchId + "_", ""))
+    : (user.formClassId ? [user.formClassId.replace(user.branchId + "_", "")] : []);
+  const [formClassCodes, setFormClassCodes] = useState(initialFormCodes);
   const [assignments, setAssignments] = useState(
     (user.subjectAssignments || []).map(a => ({ classCode: a.classId.replace(user.branchId + "_", ""), subjectId: a.subjectId }))
   );
@@ -41,6 +45,18 @@ export default function StaffEditor({ user, onClose }) {
   const levelGroups = LEVELS[section]
     .map(([lcode, lname]) => ({ lcode, lname, items: validClasses.filter(([c]) => levelOf(c) === lcode) }))
     .filter(g => g.items.length > 0);
+
+  function toggleFormClass(code) {
+    setFormClassCodes(prev => prev.includes(code) ? prev.filter(x => x !== code) : [...prev, code]);
+  }
+
+  function toggleFormLevel(items) {
+    const codes = items.map(([c]) => c);
+    const allTicked = codes.every(c => formClassCodes.includes(c));
+    setFormClassCodes(allTicked
+      ? formClassCodes.filter(c => !codes.includes(c))
+      : [...new Set([...formClassCodes, ...codes])]);
+  }
 
   function toggleClass(code) {
     setPick(p => ({ ...p, classes: p.classes.includes(code) ? p.classes.filter(x => x !== code) : [...p.classes, code] }));
@@ -75,7 +91,11 @@ export default function StaffEditor({ user, onClose }) {
     setMsg("");
     if (!f.fullName.trim()) return setMsg("Please type the name.");
     if (allowedAt !== "both" && allowedAt !== section) return setMsg(ROLE_TITLES[f.role] + " can only be placed at a " + allowedAt + " branch.");
-    if (needsClass && !f.classCode) return setMsg("Please choose the class.");
+    const isFormMaster = f.role === "secondary_form_master";
+    const chosenFormCodes = isFormMaster ? formClassCodes : (f.classCode ? [f.classCode] : []);
+    if (needsClass && chosenFormCodes.length === 0) {
+      return setMsg(isFormMaster ? "Please choose at least one class." : "Please choose the class.");
+    }
     if (f.role === "secondary_subject_teacher" && assignments.length === 0) return setMsg("Please add at least one subject and its classes.");
     if (!window.confirm("Save the changes to " + f.fullName.trim() + "?")) return;
     setBusy(true);
@@ -87,7 +107,10 @@ export default function StaffEditor({ user, onClose }) {
         role: f.role,
         section,
         branchId: f.branchId,
-        formClassId: needsClass ? f.branchId + "_" + f.classCode : null,
+        formClassId: needsClass && chosenFormCodes.length ? f.branchId + "_" + chosenFormCodes[0] : null,
+        formClassIds: isFormMaster && chosenFormCodes.length
+          ? chosenFormCodes.map(c => f.branchId + "_" + c)
+          : null,
         subjectAssignments: teachesSubjects && assignments.length
           ? assignments.map(a => ({ classId: f.branchId + "_" + a.classCode, subjectId: a.subjectId }))
           : null,
@@ -119,16 +142,41 @@ export default function StaffEditor({ user, onClose }) {
           {Object.keys(STAFF_ROLES).map(r => <option key={r} value={r}>{ROLE_TITLES[r]}</option>)}
         </select></div>
       <div className="field"><label>Branch</label>
-        <select value={f.branchId} onChange={e => { setF({ ...f, branchId: e.target.value, classCode: "" }); setAssignments([]); setPick({ subject: "", classes: [] }); }}>
+        <select value={f.branchId} onChange={e => { setF({ ...f, branchId: e.target.value, classCode: "" }); setFormClassCodes([]); setAssignments([]); setPick({ subject: "", classes: [] }); }}>
           {Object.entries(BRANCHES).map(([id, b]) => <option key={id} value={id}>{b.name}</option>)}
         </select></div>
 
-      {needsClass && (
-        <div className="field"><label>{f.role === "primary_class_teacher" ? "Class" : "Class they look after (Form Master)"}</label>
+      {needsClass && f.role === "primary_class_teacher" && (
+        <div className="field"><label>Class</label>
           <select value={f.classCode} onChange={e => setF({ ...f, classCode: e.target.value })}>
             <option value="">Choose a class</option>
             {classes.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select></div>
+      )}
+
+      {needsClass && f.role === "secondary_form_master" && (
+        <div className="card" style={{ background: "var(--soft)", marginBottom: 12 }}>
+          <h3 style={{ marginTop: 0 }}>Classes they look after (Form Master)</h3>
+          {LEVELS[section].map(([lcode, lname]) => {
+            const items = classes.filter(([c]) => levelOf(c) === lcode);
+            if (items.length === 0) return null;
+            const allTicked = items.every(([c]) => formClassCodes.includes(c));
+            return (
+              <div key={lcode} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", margin: "6px 0" }}>
+                <b style={{ minWidth: 60 }}>{lname}</b>
+                <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                  <input type="checkbox" checked={allTicked} onChange={() => toggleFormLevel(items)} style={{ padding: 0 }} /> All
+                </label>
+                {items.map(([c, name]) => (
+                  <label key={c} style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                    <input type="checkbox" checked={formClassCodes.includes(c)} onChange={() => toggleFormClass(c)} style={{ padding: 0 }} />
+                    {name.replace(lname + " ", "")}
+                  </label>
+                ))}
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {teachesSubjects && (
