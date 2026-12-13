@@ -107,7 +107,9 @@ export const BRANCH_SUBJECTS = {
   },
 
   PRI_BAK: {
-    P3: [...LEVEL_SUBJECTS.P3, "computer"]
+    P3: [...LEVEL_SUBJECTS.P3, "computer"],
+    P1: [...LEVEL_SUBJECTS.P1, "computer"],
+    P4: [...LEVEL_SUBJECTS.P4, "computer", "phe"]
   }
 };
 
