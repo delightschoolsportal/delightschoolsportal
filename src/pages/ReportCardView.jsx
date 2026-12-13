@@ -37,11 +37,13 @@ function ordinal(n) {
 // The report card page. scores = { subjectId: scoreDoc }, summary = the pupil's term summary (or null).
 export default function ReportCardView({ student, config, scores, summary }) {
   const [logoOk, setLogoOk] = useState(true);
+  const [stampOk, setStampOk] = useState(true);
   const section = BRANCHES[student.branchId].section;
   const isPrimary = section === "primary";
   const palette = SHEET_THEMES[isPrimary ? "primary" : "secondary"];
   const school = isPrimary ? "Delight Academy" : "Delight Secondary";
   const logo = "./" + (isPrimary ? "logo-primary.png" : "logo-secondary.png");
+  const stamp = "./" + (isPrimary ? "stamp-primary.png" : "stamp-secondary.png");
   const classCode = student.classId.replace(student.branchId + "_", "");
   const className = Object.fromEntries(classOptions(section))[classCode] || classCode;
   const parts = componentsFor(config, section);
@@ -74,6 +76,7 @@ export default function ReportCardView({ student, config, scores, summary }) {
 
   return (
     <div
+      data-theme={section}
       style={{
         width: 794,
         background: "#fff",
@@ -179,9 +182,19 @@ export default function ReportCardView({ student, config, scores, summary }) {
           <b>{isPrimary ? "Class teacher's remark:" : "Form master's remark:"}</b>{" "}
           {summary && summary.formTeacherRemark ? summary.formTeacherRemark : (withScores.length ? classRemark(average, attendanceRate) : "-")}
         </div>
-        <div style={{ borderTop: `1px solid ${palette.border}`, padding: "4px 0" }}>
-          <b>{isPrimary ? "Headteacher's remark:" : "Principal's remark:"}</b>{" "}
-          {summary && summary.headRemark ? summary.headRemark : (withScores.length ? headRemarkFor(average, attendanceRate) : "-")}
+        <div style={{ borderTop: `1px solid ${palette.border}`, padding: "4px 0", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
+          <div style={{ flex: 1 }}>
+            <b>{isPrimary ? "Headteacher's remark:" : "Principal's remark:"}</b>{" "}
+            {summary && summary.headRemark ? summary.headRemark : (withScores.length ? headRemarkFor(average, attendanceRate) : "-")}
+          </div>
+          {stampOk && (
+            <img
+              src={stamp}
+              alt=""
+              onError={() => setStampOk(false)}
+              style={{ height: 58, maxWidth: 160, objectFit: "contain", flexShrink: 0 }}
+            />
+          )}
         </div>
       </div>
     </div>
