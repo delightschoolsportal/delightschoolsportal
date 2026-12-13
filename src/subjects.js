@@ -29,8 +29,6 @@ export const SUBJECTS = {
   marketing: "Marketing",
   basic_sciences: "Basic Science",
 
-
-
   // Primary, Nursery and KG
   number_work: "Number Work",
   pre_reading: "Pre-Reading",
@@ -58,7 +56,6 @@ export const SUBJECTS = {
   basic_science_kg: "Basic Science",
   creative_art: "Creative Art",
   news_conversation: "News and Conversation"
-
 };
 
 // SS subjects taken by everyone in SS 2 and SS 3
@@ -107,6 +104,10 @@ export const BRANCH_SUBJECTS = {
     P3: NAS_P2_TO_5,
     P4: NAS_P2_TO_5,
     P5: NAS_P2_TO_5
+  },
+
+  PRI_BAK: {
+    P3: [...LEVEL_SUBJECTS.P3, "computer"]
   }
 };
 
