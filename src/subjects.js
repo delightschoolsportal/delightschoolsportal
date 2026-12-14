@@ -55,6 +55,7 @@ export const SUBJECTS = {
   spelling: "Spelling",
   basic_science_kg: "Basic Science",
   creative_art: "Creative Art",
+  ict: "I.C.T",
   news_conversation: "News and Conversation"
 };
 
@@ -109,6 +110,7 @@ export const BRANCH_SUBJECTS = {
   PRI_BAK: {
     P3: [...LEVEL_SUBJECTS.P3, "computer"],
     P1: [...LEVEL_SUBJECTS.P1, "computer"],
+    P5: ["maths", "english", "basic_science", "national_value", "irk", "hausa_primary", "quant_reasoning", "verbal_reasoning", "spelling", "computer", "ict", "phe"],
     P4: [...LEVEL_SUBJECTS.P4, "computer", "phe"]
   }
 };
