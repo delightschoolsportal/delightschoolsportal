@@ -57,7 +57,7 @@ export default function ReportCardView({ student, config, scores, summary }) {
 
   const cell = {
     border: `1px solid ${palette.border}`,
-    padding: "3px 5px",
+    padding: "2.5px 5px",
     fontSize: 11.5,
     textAlign: "center"
   };
@@ -81,7 +81,7 @@ export default function ReportCardView({ student, config, scores, summary }) {
         width: 794,
         background: "#fff",
         color: "#111",
-        padding: 26,
+        padding: 22,
         border: `2px solid ${palette.accent}`,
         borderRadius: 6,
         boxSizing: "border-box",
@@ -95,18 +95,18 @@ export default function ReportCardView({ student, config, scores, summary }) {
             src={logo}
             alt=""
             onError={() => setLogoOk(false)}
-            style={{ height: 56, objectFit: "contain" }}
+            style={{ height: 54, objectFit: "contain" }}
           />
         )}
         <div style={{ fontSize: 20, fontWeight: 700, color: palette.accentDark }}>{school}</div>
         <div style={{ fontSize: 11 }}>Centre for Academic Excellence</div>
-        <div style={{ margin: "4px 0" }}><BranchBadge branchId={student.branchId} /></div>
+        <div style={{ margin: "3px 0" }}><BranchBadge branchId={student.branchId} /></div>
         <div style={{ fontSize: 14, fontWeight: 700, color: palette.accent }}>
           TERMINAL REPORT CARD · {config.session} · {config.term}
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 12, alignItems: "center", margin: "8px 0" }}>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", margin: "7px 0" }}>
         {student.passportUrl
           ? <img src={thumb(student.passportUrl)} alt="" crossOrigin="anonymous" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 4, border: `1px solid ${palette.border}` }} />
           : <div style={{ width: 72, height: 72, background: palette.placeholderBg, border: `1px solid ${palette.border}`, borderRadius: 4 }} />}
@@ -152,7 +152,7 @@ export default function ReportCardView({ student, config, scores, summary }) {
       </table>
 
       {summary && (
-        <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+        <div style={{ display: "flex", gap: 10, marginTop: 7 }}>
           <table style={{ borderCollapse: "collapse", flex: 1 }}>
             <thead><tr><th style={head} colSpan={2}>Character</th></tr></thead>
             <tbody>
@@ -177,12 +177,12 @@ export default function ReportCardView({ student, config, scores, summary }) {
         <b>Grades:</b> {GRADES.map(g => g.grade + " (" + g.min + "+) " + g.remark).join(" · ")}
       </div>
 
-      <div style={{ marginTop: 8, fontSize: 12.5 }}>
+      <div style={{ marginTop: 7, fontSize: 12.5 }}>
         <div style={{ borderTop: `1px solid ${palette.border}`, padding: "4px 0" }}>
           <b>{isPrimary ? "Class teacher's remark:" : "Form master's remark:"}</b>{" "}
           {summary && summary.formTeacherRemark ? summary.formTeacherRemark : (withScores.length ? classRemark(average, attendanceRate) : "-")}
         </div>
-        <div style={{ borderTop: `1px solid ${palette.border}`, padding: "4px 0", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
+        <div style={{ borderTop: `1px solid ${palette.border}`, padding: "6px 0 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
           <div style={{ flex: 1 }}>
             <b>{isPrimary ? "Headteacher's remark:" : "Principal's remark:"}</b>{" "}
             {summary && summary.headRemark ? summary.headRemark : (withScores.length ? headRemarkFor(average, attendanceRate) : "-")}
@@ -192,7 +192,7 @@ export default function ReportCardView({ student, config, scores, summary }) {
               src={stamp}
               alt=""
               onError={() => setStampOk(false)}
-              style={{ height: 58, maxWidth: 160, objectFit: "contain", flexShrink: 0 }}
+              style={{ width: 240, height: 82, objectFit: "contain", objectPosition: "right center", flexShrink: 0 }}
             />
           )}
         </div>
