@@ -11,6 +11,8 @@ import BulkRegister from "./BulkRegister";
 import Incoming from "./Incoming";
 import ClassLists from "./ClassLists";
 import Promotion from "./Promotion";
+import ReportCard from "./ReportCard";
+import PrintReadyCards from "./PrintReadyCards";
 
 const CLOUD_NAME = "relkpx2p";
 const UPLOAD_PRESET = "delight_passports_unsigned";
@@ -40,6 +42,7 @@ export default function Admissions() {
   const [refresh, setRefresh] = useState(0);
   const [editing, setEditing] = useState(null);
   const [loginFor, setLoginFor] = useState(null);
+  const [viewingCard, setViewingCard] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const set = k => e => setF({ ...f, [k]: e.target.value });
@@ -141,15 +144,28 @@ export default function Admissions() {
     }
   }
 
+  function openReportCard(student, activeCfg) {
+    if (!activeCfg) {
+      setMsg("The Director has not set the current session and term yet.");
+      window.scrollTo(0, 0);
+      return;
+    }
+    setMsg("");
+    setViewingCard({ student, config: activeCfg });
+    setEditing(null);
+    setLoginFor(null);
+    window.scrollTo(0, 0);
+  }
+
   // The buttons shown beside each pupil in the class lists
   function actions(s) {
     return (
       <>
         {!s.studentAuthUid && (
           <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
-            onClick={() => { setLoginFor(s); setEditing(null); window.scrollTo(0, 0); }}>Create login</button>
+            onClick={() => { setLoginFor(s); setEditing(null); setViewingCard(null); window.scrollTo(0, 0); }}>Create login</button>
         )}
-        <button type="button" onClick={() => { setEditing(s); setLoginFor(null); window.scrollTo(0, 0); }}>Edit</button>
+        <button type="button" onClick={() => { setEditing(s); setLoginFor(null); setViewingCard(null); window.scrollTo(0, 0); }}>Edit</button>
       </>
     );
   }
@@ -158,6 +174,14 @@ export default function Admissions() {
     <>
       <Shell branchId={branchId} />
       <main className="wrap">
+        {viewingCard && (
+          <ReportCard
+            student={viewingCard.student}
+            config={viewingCard.config}
+            onClose={() => setViewingCard(null)}
+          />
+        )}
+
         {editing && (
           <StudentEditor
             student={editing}
@@ -208,8 +232,16 @@ export default function Admissions() {
           </Section>
         )}
 
-        <Section title={word.charAt(0).toUpperCase() + word.slice(1) + "s by class"} subtitle="Edit, create logins and print lists">
-          <ClassLists branchId={branchId} actions={actions} refreshKey={refresh} />
+        <Section title={word.charAt(0).toUpperCase() + word.slice(1) + "s by class"} subtitle="Edit, create logins, view report cards and print lists">
+          <ClassLists
+            branchId={branchId}
+            actions={actions}
+            onOpenCard={openReportCard}
+            refreshKey={refresh}
+            renderClassTools={({ students, classCode, config: activeCfg }) => (
+              <PrintReadyCards students={students} classCode={classCode} config={activeCfg} />
+            )}
+          />
         </Section>
 
         <Section title="Promotion and graduation" subtitle="Move classes up at the end of the year">
