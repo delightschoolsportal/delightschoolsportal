@@ -11,8 +11,11 @@ function thumb(url) {
 }
 
 // branchId: fixed branch. switchable: lets the Director choose any branch.
-// actions(student): extra buttons for each pupil. refreshKey: change this number to reload.
-export default function ClassLists({ branchId: fixed, switchable, actions, refreshKey }) {
+// actions(student, { config, currentClassCode }): extra buttons for each pupil.
+// onOpenCard(student, config): optional handler to view a single pupil's report card.
+// renderClassTools({ students, classCode, className, config }): optional class-level tools.
+// refreshKey: change this number to reload.
+export default function ClassLists({ branchId: fixed, switchable, actions, onOpenCard, renderClassTools, refreshKey }) {
   const [branch, setBranch] = useState(fixed || "PRI_MAIN");
   const branchId = switchable ? branch : fixed;
   const section = BRANCHES[branchId].section;
@@ -239,6 +242,7 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
           <button type="button" disabled={busy} onClick={printSelected}>Print ticked ({selectedRows.length})</button>
           <button type="button" disabled={busy} onClick={printBranch}>Print the entire branch</button>
         </div>
+        {renderClassTools && viewGroup && renderClassTools({ students: viewGroup.rows, classCode: viewGroup.code, className: viewGroup.name, config })}
       </div>
 
       {msg && <p role="status" className="err">{msg}</p>}
@@ -266,7 +270,10 @@ export default function ClassLists({ branchId: fixed, switchable, actions, refre
                 <b>{s.admissionNo}</b> · {s.fullName}<br />
                 <small>{s.gender} · {s.guardianPhone}{s.studentAuthUid ? " · Login ✓" : ""}</small>
               </span>
-              {actions && actions(s)}
+              {onOpenCard && (
+                <button type="button" className="ghost" style={ghost} onClick={() => onOpenCard(s, config)}>Report card</button>
+              )}
+              {actions && actions(s, { config, currentClassCode: current })}
             </div>
           ))}
         </div>
