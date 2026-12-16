@@ -27,6 +27,7 @@ export default function ClassLists({ branchId: fixed, switchable, actions, onOpe
   const [loaded, setLoaded] = useState({});
   const [config, setConfig] = useState(null);
   const [current, setCurrent] = useState(null);
+  const [search, setSearch] = useState("");
   const [ticked, setTicked] = useState({});
   const [photos, setPhotos] = useState(false);
   const [newPage, setNewPage] = useState(true);
@@ -59,6 +60,7 @@ export default function ClassLists({ branchId: fixed, switchable, actions, onOpe
   useEffect(() => {
     setCurrent(null);
     setLoaded({});
+    setSearch("");
     setTicked({});
     setMsg("");
     loadCounts().catch(() => setMsg("Could not load the class counts."));
@@ -87,7 +89,16 @@ export default function ClassLists({ branchId: fixed, switchable, actions, onOpe
     }
   }
 
+  const q = search.trim().toLowerCase();
+  const matches = s =>
+    (s.fullName || "").toLowerCase().includes(q) ||
+    (s.admissionNo || "").toLowerCase().includes(q);
+
   const viewGroup = groups.find(g => g.code === current);
+  const visibleGroups = q
+    ? groups.map(g => ({ ...g, rows: g.rows.filter(matches) })).filter(g => g.rows.length > 0)
+    : (viewGroup ? [viewGroup] : []);
+
   const selectedRows = Object.values(loaded).flat().filter(s => ticked[s.id]);
 
   function startPrint(title, groupsToPrint) {
@@ -218,13 +229,35 @@ export default function ClassLists({ branchId: fixed, switchable, actions, onOpe
           </select></div>
       )}
 
-      <p style={{ margin: "4px 0" }}>Click a class to see its {word}s.</p>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
-        {groups.map(g => (
-          <button key={g.code} type="button" className={current === g.code ? "" : "ghost"}
-            style={current === g.code ? {} : ghost} onClick={() => openClass(g.code)}>{g.name} ({g.count})</button>
-        ))}
+      <div className="field">
+        <label>Search by name or admission number (looks in the classes you have opened)</label>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            type="search"
+            placeholder={"Type " + word + " name or admission number…"}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{ flex: 1 }}
+          />
+          {search && (
+            <button type="button" className="ghost" style={ghost} onClick={() => setSearch("")}>
+              Clear
+            </button>
+          )}
+        </div>
       </div>
+
+      {!q && (
+        <>
+          <p style={{ margin: "4px 0" }}>Click a class to see its {word}s.</p>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
+            {groups.map(g => (
+              <button key={g.code} type="button" className={current === g.code ? "" : "ghost"}
+                style={current === g.code ? {} : ghost} onClick={() => openClass(g.code)}>{g.name} ({g.count})</button>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="card" style={{ background: "var(--soft)" }}>
         <b>Print / Save as PDF</b>
@@ -248,19 +281,24 @@ export default function ClassLists({ branchId: fixed, switchable, actions, onOpe
       {msg && <p role="status" className="err">{msg}</p>}
       {busy && <p>Loading…</p>}
       {total === 0 && <p>No {word}s registered yet.</p>}
+      {q && visibleGroups.length === 0 && (
+        <p>No match in the classes you have opened. Open the class first, then search.</p>
+      )}
 
-      {viewGroup && (
-        <div style={{ margin: "14px 0" }}>
-          <h3 style={{ margin: "0 0 6px" }}>{viewGroup.name} ({viewGroup.count})</h3>
+      {visibleGroups.map(g => (
+        <div key={g.code} style={{ margin: "14px 0" }}>
+          <h3 style={{ margin: "0 0 6px" }}>
+            {g.name} ({q ? g.rows.length + " of " + g.count : g.count})
+          </h3>
           <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
             <button type="button" className="ghost" style={ghost} onClick={() => {
               const t = { ...ticked };
-              viewGroup.rows.forEach(s => { t[s.id] = true; });
+              g.rows.forEach(s => { t[s.id] = true; });
               setTicked(t);
             }}>Tick all shown</button>
             <button type="button" className="ghost" style={ghost} onClick={() => setTicked({})}>Untick all</button>
           </div>
-          {viewGroup.rows.map(s => (
+          {g.rows.map(s => (
             <div key={s.id} style={{ display: "flex", gap: 10, alignItems: "center", margin: "6px 0", flexWrap: "wrap" }}>
               <input type="checkbox" checked={!!ticked[s.id]} onChange={() => setTicked({ ...ticked, [s.id]: !ticked[s.id] })} style={{ padding: 0 }} />
               {s.passportUrl
@@ -273,11 +311,11 @@ export default function ClassLists({ branchId: fixed, switchable, actions, onOpe
               {onOpenCard && (
                 <button type="button" className="ghost" style={ghost} onClick={() => onOpenCard(s, config)}>Report card</button>
               )}
-              {actions && actions(s, { config, currentClassCode: current })}
+              {actions && actions(s, { config, currentClassCode: g.code })}
             </div>
           ))}
         </div>
-      )}
+      ))}
     </div>
   );
 }
