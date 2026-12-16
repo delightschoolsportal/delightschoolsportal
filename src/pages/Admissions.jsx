@@ -235,6 +235,8 @@ export default function Admissions() {
         <Section title={word.charAt(0).toUpperCase() + word.slice(1) + "s by class"} subtitle="Edit, create logins, view report cards and print lists">
           <ClassLists
             branchId={branchId}
+            canRestore
+            actorUid={uid}
             actions={actions}
             onOpenCard={openReportCard}
             refreshKey={refresh}
