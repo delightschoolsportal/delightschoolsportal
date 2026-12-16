@@ -85,8 +85,8 @@ export const LEVEL_SUBJECTS = {
   // SS 1: everyone takes everything, plus Commerce
   SS1: [...SS_EVERYONE, ...SS_SCIENCES, "government", "islamic", "hausa", "economics", "citizenship_heritage", "commerce", "literature", "marketing", "financial_accounting"],
 
-  SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES, "citizenship_heritage", "marketing"],
-  SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "citizenship_heritage", "literature", "marketing"],
+  SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES, "citizenship_heritage"],
+  SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "citizenship_heritage", "literature"],
 
   SS3SCI: [...SS_EVERYONE, ...SS_SCIENCES, "civic", "marketing", "economics"],
   SS3HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "economics", "civic", "literature", "marketing"]
