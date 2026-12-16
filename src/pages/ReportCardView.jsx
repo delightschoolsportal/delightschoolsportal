@@ -53,7 +53,12 @@ export default function ReportCardView({ student, config, scores, summary }) {
   const withScores = subjects.filter(([code]) => scores[code]);
   const grandTotal = withScores.reduce((sum, [code]) => sum + scores[code].total, 0);
   const average = withScores.length ? Math.round((grandTotal / withScores.length) * 10) / 10 : 0;
+  const overallGrade = withScores.length ? gradeOf(average).grade : "-";
   const attendanceRate = summary && summary.daysOpen ? summary.daysPresent / summary.daysOpen : 1;
+
+  const posNum = summary && summary.position != null && summary.position !== "" ? Number(summary.position) : NaN;
+  const isBakori = student.branchId === "PRI_BAK";
+  const showBakoriTop3 = isBakori && !Number.isNaN(posNum) && posNum >= 1 && posNum <= 3;
 
   const cell = {
     border: `1px solid ${palette.border}`,
@@ -115,7 +120,20 @@ export default function ReportCardView({ student, config, scores, summary }) {
           <div><b>Admission number:</b> {student.admissionNo} · <b>Class:</b> {className} · <b>Gender:</b> {student.gender}</div>
           <div>
             {summary && <><b>Attendance:</b> {summary.daysPresent} of {summary.daysOpen} days · </>}
-            <b>Position:</b> {summary && summary.position ? ordinal(summary.position) + " of " + summary.classSize : "-"}
+            {isBakori ? (
+              showBakoriTop3 ? (
+                <>
+                  <b>Position:</b> {ordinal(posNum)} of {summary.classSize} · <b>Overall grade:</b> {overallGrade}
+                </>
+              ) : (
+                <b>Overall grade:</b>
+              )
+            ) : (
+              <>
+                <b>Position:</b> {summary && summary.position ? ordinal(summary.position) + " of " + summary.classSize : "-"}
+              </>
+            )}
+            {isBakori && !showBakoriTop3 && <> {overallGrade}</>}
           </div>
         </div>
       </div>
