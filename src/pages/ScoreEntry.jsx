@@ -15,12 +15,14 @@ export default function ScoreEntry({ assignment, onClose }) {
   const { classId, subjectId } = assignment;
   const classCode = classId.replace(branchId + "_", "");
   const className = Object.fromEntries(classOptions(section))[classCode] || classCode;
+  const word = section === "primary" ? "pupil" : "student";
 
   const [config, setConfig] = useState(null);
   const [branchLocked, setBranchLocked] = useState(false);
   const [students, setStudents] = useState([]);
   const [rows, setRows] = useState({});
   const [lockedRows, setLockedRows] = useState({});
+  const [search, setSearch] = useState("");
   const [sheet, setSheet] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,7 @@ export default function ScoreEntry({ assignment, onClose }) {
     const sSnap = await getDocs(query(collection(db, "students"), where("branchId", "==", branchId), where("classId", "==", classId)));
     const list = sSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "active");
     list.sort((a, b) => a.fullName.localeCompare(b.fullName));
-    setStudents(list);
+    setStudents(list.map((s, idx) => ({ ...s, sn: idx + 1 })));
 
     const scSnap = await getDocs(query(
       collection(db, "scores"),
@@ -64,6 +66,15 @@ export default function ScoreEntry({ assignment, onClose }) {
   const allLocked = !!(config && config.scoreWindowLocked);
   const windowLocked = allLocked || branchLocked;
 
+  const q = search.trim().toLowerCase();
+  const visibleStudents = q
+    ? students.filter(s =>
+        String(s.sn) === q ||
+        (s.fullName || "").toLowerCase().includes(q) ||
+        (s.admissionNo || "").toLowerCase().includes(q)
+      )
+    : students;
+
   function setValue(studentId, key, value) {
     const clean = value.replace(/[^0-9.]/g, "");
     setRows(r => ({ ...r, [studentId]: { ...(r[studentId] || {}), [key]: clean } }));
@@ -82,7 +93,7 @@ export default function ScoreEntry({ assignment, onClose }) {
       for (const p of parts) {
         const n = r[p.key] === undefined || r[p.key] === "" ? 0 : Number(r[p.key]);
         if (!Number.isFinite(n) || n < 0 || n > p.max) {
-          return setMsg("Check " + p.label + " for " + s.fullName + ": it must be between 0 and " + p.max + ".");
+          return setMsg("Check " + p.label + " for #" + s.sn + " " + s.fullName + ": it must be between 0 and " + p.max + ".");
         }
         values[p.key] = n;
       }
@@ -95,11 +106,11 @@ export default function ScoreEntry({ assignment, onClose }) {
       count++;
     }
     if (count === 0) return setMsg("There is nothing to save yet.");
-    if (!window.confirm("Save scores for " + count + " pupil(s)?")) return;
+    if (!window.confirm("Save scores for " + count + " " + word + "(s)?")) return;
     setBusy(true);
     try {
       await batch.commit();
-      setMsg("Saved scores for " + count + " pupil(s).");
+      setMsg("Saved scores for " + count + " " + word + "(s).");
       await load();
     } catch (err) {
       setMsg("Not saved. Check your internet and try again (" + (err.code || err.message) + ").");
@@ -108,6 +119,7 @@ export default function ScoreEntry({ assignment, onClose }) {
   }
 
   const cell = { padding: "6px 8px", borderBottom: "1px solid var(--line)", textAlign: "left", whiteSpace: "nowrap" };
+  const ghost = { color: "var(--ink)", borderColor: "var(--line)" };
 
   return (
     <div className="card">
@@ -121,12 +133,34 @@ export default function ScoreEntry({ assignment, onClose }) {
         </p>
       )}
 
-      {students.length === 0 && <p>No pupils in this class yet.</p>}
       {students.length > 0 && (
+        <div className="field">
+          <label>Find by serial number, name or admission number</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              type="search"
+              placeholder={"Type S/N (e.g. 14), " + word + " name or admission number…"}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              style={{ flex: 1 }}
+            />
+            {search && (
+              <button type="button" className="ghost" style={ghost} onClick={() => setSearch("")}>
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {students.length === 0 && <p>No {word}s in this class yet.</p>}
+      {students.length > 0 && visibleStudents.length === 0 && <p>No matching {word} found.</p>}
+      {visibleStudents.length > 0 && (
         <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead>
               <tr>
+                <th style={cell}>S/N</th>
                 <th style={cell}>Name</th>
                 {parts.map(p => <th key={p.key} style={cell}>{p.label}<br /><small>(max {p.max})</small></th>)}
                 <th style={cell}>Total</th>
@@ -134,13 +168,14 @@ export default function ScoreEntry({ assignment, onClose }) {
               </tr>
             </thead>
             <tbody>
-              {students.map(s => {
+              {visibleStudents.map(s => {
                 const r = rows[s.id] || {};
                 const total = totalOf(r);
                 const typed = parts.some(p => r[p.key] !== undefined && r[p.key] !== "");
                 const off = windowLocked || lockedRows[s.id];
                 return (
                   <tr key={s.id}>
+                    <td style={cell}><b>{s.sn}</b></td>
                     <td style={cell}><b>{s.fullName}</b><br /><small>{s.admissionNo}</small></td>
                     {parts.map(p => (
                       <td key={p.key} style={cell}>
@@ -162,10 +197,10 @@ export default function ScoreEntry({ assignment, onClose }) {
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         {!windowLocked && students.length > 0 && <button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save scores"}</button>}
         {students.length > 0 && (
-          <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }}
+          <button type="button" className="ghost" style={ghost}
             onClick={() => setSheet({ branchId, className, students, config, subjectName: SUBJECTS[subjectId] })}>Print blank score sheet</button>
         )}
-        <button type="button" className="ghost" style={{ color: "var(--ink)", borderColor: "var(--line)" }} onClick={onClose}>Back</button>
+        <button type="button" className="ghost" style={ghost} onClick={onClose}>Back</button>
       </div>
       {msg && <p role="status">{msg}</p>}
     </div>
