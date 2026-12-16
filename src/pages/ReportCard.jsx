@@ -6,6 +6,21 @@ import { useAuth } from "../AuthContext";
 import { ledgerId } from "../fees";
 import ReportCardView from "./ReportCardView";
 
+function getPositionDisplay(branchId, summary) {
+  const rawPosition = summary?.position;
+  const numericPosition = Number(rawPosition);
+  const hasPosition = rawPosition !== undefined && rawPosition !== null && rawPosition !== "";
+
+  if (branchId === "PRI_BAK") {
+    if (hasPosition && !Number.isNaN(numericPosition) && numericPosition <= 3) {
+      return { showPosition: true, position: rawPosition, showGradeOnly: false };
+    }
+    return { showPosition: false, position: null, showGradeOnly: true };
+  }
+
+  return { showPosition: hasPosition, position: rawPosition, showGradeOnly: false };
+}
+
 // student = the pupil (with id). config = { session, term }. onClose() closes the card.
 export default function ReportCard({ student, config, onClose, requireClearance = false }) {
   const { profile } = useAuth();
@@ -45,6 +60,7 @@ export default function ReportCard({ student, config, onClose, requireClearance 
   const approved = !!(summary && summary.approvedByHead === true);
   const cleared = !!(ledger && ledger.resultCleared === true);
   const canPrint = approved && (!requireClearance || cleared);
+  const positionRule = getPositionDisplay(branchId, summary);
 
   // Shrinks the card a little if needed so it always fits one A4 page, then prints
   function printIt() {
@@ -94,7 +110,13 @@ export default function ReportCard({ student, config, onClose, requireClearance 
 
       <div style={{ overflowX: "auto" }}>
         <div id="report-area" ref={area} style={{ width: 794 }}>
-          <ReportCardView student={student} config={config} scores={scores} summary={summary} />
+          <ReportCardView
+            student={student}
+            config={config}
+            scores={scores}
+            summary={summary}
+            positionRule={positionRule}
+          />
         </div>
       </div>
 
@@ -106,4 +128,4 @@ export default function ReportCard({ student, config, onClose, requireClearance 
       {msg && <p className="no-print" role="status">{msg}</p>}
     </div>
   );
-}
+     }
