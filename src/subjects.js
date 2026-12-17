@@ -88,7 +88,7 @@ export const LEVEL_SUBJECTS = {
   SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES, "citizenship_heritage"],
   SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "citizenship_heritage", "literature"],
 
-  SS3SCI: [...SS_EVERYONE, ...SS_SCIENCES, "civic", "marketing", "economics"],
+  SS3SCI: [...SS_EVERYONE, ...SS_SCIENCES, "civic", "marketing", "economics", "islamic"],
   SS3HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "economics", "civic", "literature", "marketing"]
 };
 
