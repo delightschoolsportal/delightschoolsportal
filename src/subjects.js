@@ -60,7 +60,7 @@ export const SUBJECTS = {
 };
 
 // SS subjects taken by everyone in SS 2 and SS 3
-const SS_EVERYONE = ["english", "maths", "geography", "livestock", "digital_tech"];
+const SS_EVERYONE = ["english", "maths"];
 const SS_SCIENCES = ["chemistry", "physics", "biology"];
 
 // Primary 1 to 5 share these
@@ -80,13 +80,13 @@ export const LEVEL_SUBJECTS = {
 
   JSS1: ["digital_tech", "english", "hausa", "intermediate_science", "islamic", "phe", "livestock", "maths", "history", "social_citizenship"],
   JSS2: ["digital_tech", "english", "hausa", "intermediate_science", "islamic", "phe", "livestock", "maths", "history", "social_citizenship"],
-  JSS3: ["computer", "english", "hausa", "basic_sciences", "islamic", "agric", "maths", "history", "civic", "basic_tech", "business"],
+  JSS3: ["computer", "english", "hausa", "basic_sciences", "islamic", "agric", "maths", "civic", "basic_tech", "business"],
 
   // SS 1: everyone takes everything, plus Commerce
-  SS1: [...SS_EVERYONE, ...SS_SCIENCES, "government", "islamic", "hausa", "economics", "citizenship_heritage", "commerce", "literature", "marketing", "financial_accounting"],
+  SS1: [...SS_EVERYONE, ...SS_SCIENCES, "government", "islamic", "hausa", "economics", "citizenship_heritage", "commerce", "literature", "marketing", "financial_accounting", "digital_tech", "geography"],
 
-  SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES, "citizenship_heritage"],
-  SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "citizenship_heritage", "literature"],
+  SS2SCI: [...SS_EVERYONE, ...SS_SCIENCES, "citizenship_heritage", "digital_tech", "geography", "livestock"],
+  SS2HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "citizenship_heritage", "literature", "digital_tech", "livestock"],
 
   SS3SCI: [...SS_EVERYONE, ...SS_SCIENCES, "civic", "marketing", "economics", "islamic"],
   SS3HUM: [...SS_EVERYONE, "government", "islamic", "hausa", "economics", "civic", "literature", "marketing"]
